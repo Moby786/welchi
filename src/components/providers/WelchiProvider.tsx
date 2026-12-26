@@ -137,6 +137,12 @@ export function WelchiProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (typeof document !== "undefined") {
       document.documentElement.lang = lang;
+      document.documentElement.setAttribute("translate", "no");
+      document.documentElement.classList.add("notranslate");
+      document.title =
+        lang === "en"
+          ? "welchi | Personal Wellness Platform"
+          : "welchi | Персональная платформа благополучия";
     }
   }, [lang]);
 
@@ -144,6 +150,8 @@ export function WelchiProvider({ children }: { children: React.ReactNode }) {
     setLangState(next);
     if (typeof document !== "undefined") {
       document.documentElement.lang = next;
+      document.documentElement.setAttribute("translate", "no");
+      document.documentElement.classList.add("notranslate");
     }
     db.meta.put({ key: "ui_lang", value: next }).catch(() => {});
   }, []);

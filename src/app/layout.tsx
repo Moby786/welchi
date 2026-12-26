@@ -23,6 +23,9 @@ export const metadata: Metadata = {
   description:
     "Растяжка, пилатес, ИИ-сканер питания, осознанность, трекер восстановления и персональный ИИ-коуч в одном пространстве.",
   manifest: "/manifest.json",
+  other: {
+    google: "notranslate",
+  },
 };
 
 export const viewport: Viewport = {
@@ -37,8 +40,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ru" className={`${comfortaa.variable} ${manrope.variable}`}>
-      <body className="antialiased selection:bg-[#E7B6B3] selection:text-[#2C1F1A]">
+    <html
+      lang="ru"
+      translate="no"
+      className={`notranslate ${comfortaa.variable} ${manrope.variable}`}
+    >
+      <body translate="no" className="notranslate antialiased selection:bg-[#E7B6B3] selection:text-[#2C1F1A]">
         <WelchiProvider>
           <SiteChrome>{children}</SiteChrome>
         </WelchiProvider>

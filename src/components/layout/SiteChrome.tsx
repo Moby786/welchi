@@ -72,8 +72,8 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
     { href: "/mind", label: isEn ? "Mind" : "Сон", icon: Moon },
   ];
 
-  function handleToggleLang() {
-    const next = lang === "ru" ? "en" : "ru";
+  function handleSelectLang(next: "ru" | "en") {
+    if (next === lang) return;
     setLang(next);
     notify(
       next === "en"
@@ -153,15 +153,27 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
 
           {/* Desktop Controls */}
           <div className="hidden lg:flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleToggleLang}
-              aria-label={isEn ? "Switch language to Russian" : "Переключить язык на английский"}
-              title={isEn ? "Switch to Russian (RU)" : "Switch to English (EN)"}
-              className="px-2.5 py-1.5 rounded-full bg-white/8 hover:bg-white/15 border border-white/12 text-[11px] font-semibold text-[#DBC4BB] transition-colors"
+            <div
+              role="group"
+              aria-label={isEn ? "Language switcher" : "Выбор языка"}
+              className="inline-flex items-center p-0.5 rounded-full bg-white/8 border border-white/12"
             >
-              {lang === "ru" ? "RU" : "EN"}
-            </button>
+              {(["ru", "en"] as const).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => handleSelectLang(code)}
+                  aria-pressed={lang === code}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold uppercase transition-colors ${
+                    lang === code
+                      ? "bg-[#E7B6B3] text-[#2C1F1A]"
+                      : "text-[#DBC4BB]/75 hover:text-[#FAF7F5]"
+                  }`}
+                >
+                  {code}
+                </button>
+              ))}
+            </div>
 
             <button
               type="button"
@@ -231,15 +243,28 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
           </div>
 
           {/* Mobile & Tablet Compact Header Controls */}
-          <div className="flex lg:hidden items-center gap-2">
-            <button
-              type="button"
-              onClick={handleToggleLang}
-              aria-label={isEn ? "Switch language RU / EN" : "Язык RU / EN"}
-              className="px-2.5 py-1.5 rounded-full bg-white/10 text-[11px] font-semibold text-[#DBC4BB]"
+          <div className="flex lg:hidden items-center gap-1.5">
+            <div
+              role="group"
+              aria-label={isEn ? "Language switcher" : "Выбор языка"}
+              className="inline-flex items-center p-0.5 rounded-full bg-white/10 border border-white/12"
             >
-              {lang === "ru" ? "RU" : "EN"}
-            </button>
+              {(["ru", "en"] as const).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => handleSelectLang(code)}
+                  aria-pressed={lang === code}
+                  className={`px-2 py-1 rounded-full text-[10px] font-bold uppercase transition-colors ${
+                    lang === code
+                      ? "bg-[#E7B6B3] text-[#2C1F1A]"
+                      : "text-[#DBC4BB]/75 hover:text-[#FAF7F5]"
+                  }`}
+                >
+                  {code}
+                </button>
+              ))}
+            </div>
 
             <button
               type="button"
@@ -384,7 +409,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
       {/* Main Content with smooth page fade/slide */}
       <main className="flex-1 pb-24 lg:pb-0">
         <motion.div
-          key={pathname}
+          key={`${pathname}-${lang}`}
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.24, ease: "easeOut" }}

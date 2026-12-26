@@ -394,7 +394,7 @@ export default function StudioPage() {
                   <button
                     type="button"
                     onClick={() => setActiveMetric("sleep")}
-                    className={`rounded-2xl p-3 sm:p-4 text-left border transition-all min-w-0 ${
+                    className={`rounded-2xl p-3 sm:p-4 text-left border transition-all min-w-0 overflow-hidden ${
                       activeMetric === "sleep"
                         ? "bg-[#3E2C25] border-[#E7B6B3]/60 shadow-md"
                         : "bg-[#342520]/80 border-white/10 hover:border-white/25"
@@ -412,7 +412,7 @@ export default function StudioPage() {
                   <button
                     type="button"
                     onClick={() => setActiveMetric("recovery")}
-                    className={`rounded-2xl p-3 sm:p-4 text-left border transition-all min-w-0 ${
+                    className={`rounded-2xl p-3 sm:p-4 text-left border transition-all min-w-0 overflow-hidden ${
                       activeMetric === "recovery"
                         ? "bg-[#3E2C25] border-[#E7B6B3]/60 shadow-md"
                         : "bg-[#342520]/80 border-white/10 hover:border-white/25"
@@ -430,7 +430,7 @@ export default function StudioPage() {
                   <button
                     type="button"
                     onClick={() => setActiveMetric("steps")}
-                    className={`rounded-2xl p-3 sm:p-4 text-left border transition-all min-w-0 ${
+                    className={`rounded-2xl p-3 sm:p-4 text-left border transition-all min-w-0 overflow-hidden ${
                       activeMetric === "steps"
                         ? "bg-[#3E2C25] border-[#E7B6B3]/60 shadow-md"
                         : "bg-[#342520]/80 border-white/10 hover:border-white/25"
