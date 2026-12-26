@@ -135,18 +135,23 @@ function ProfileEditorForm({ user }: { user: UserProfile }) {
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         {[
-          ["Калории / день", calTarget, setCalTarget],
-          ["Белки (г)", proTarget, setProTarget],
-          ["Углеводы (г)", carbTarget, setCarbTarget],
-          ["Жиры (г)", fatTarget, setFatTarget],
-          ["Вода (мл)", waterTarget, setWaterTarget],
-          ["Шаги / день", stepsTarget, setStepsTarget],
-        ].map(([label, val, setter]) => (
-          <div key={label as string}>
-            <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#8D7366] mb-1">
+          ["cal", "Калории / день", calTarget, setCalTarget],
+          ["pro", "Белки (г)", proTarget, setProTarget],
+          ["carb", "Углеводы (г)", carbTarget, setCarbTarget],
+          ["fat", "Жиры (г)", fatTarget, setFatTarget],
+          ["water", "Вода (мл)", waterTarget, setWaterTarget],
+          ["steps", "Шаги / день", stepsTarget, setStepsTarget],
+        ].map(([fieldKey, label, val, setter]) => (
+          <div key={fieldKey as string}>
+            <label
+              htmlFor={`prof-target-${fieldKey as string}`}
+              className="block text-[11px] font-semibold uppercase tracking-wider text-[#8D7366] mb-1"
+            >
               {label as string}
             </label>
             <input
+              id={`prof-target-${fieldKey as string}`}
+              name={`target_${fieldKey as string}`}
               type="number"
               value={val as string}
               onChange={(e) =>

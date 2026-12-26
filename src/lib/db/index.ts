@@ -150,6 +150,15 @@ export async function ensureSeeded(): Promise<void> {
   seedPromise = (async () => {
     const seededMeta = await db.meta.get(SEED_KEY);
     if (seededMeta?.value === "true") {
+      // Idempotently refresh catalog video URLs without touching user data
+      const videoMeta = await db.meta.get("catalog_videos_v4");
+      if (videoMeta?.value !== "true") {
+        await db.transaction("rw", [db.programs, db.workouts, db.meta], async () => {
+          await db.programs.bulkPut(SEED_PROGRAMS);
+          await db.workouts.bulkPut(SEED_WORKOUTS);
+          await db.meta.put({ key: "catalog_videos_v4", value: "true" });
+        });
+      }
       return;
     }
 
@@ -239,6 +248,7 @@ export async function ensureSeeded(): Promise<void> {
         }
 
         await db.meta.put({ key: SEED_KEY, value: "true" });
+        await db.meta.put({ key: "catalog_videos_v4", value: "true" });
       }
     );
   })();
@@ -492,10 +502,14 @@ export async function toggleWearableConnection(userId: string, wearableId: strin
     ? user.connectedWearables.filter((w) => w !== wearableId)
     : [...user.connectedWearables, wearableId];
 
+  // Deterministic biometric baseline derived from active sensors (no infinite inflation on repeated toggles)
+  const deterministicHr = Math.max(54, 60 - next.length);
+  const deterministicHrv = Math.min(82, 62 + next.length * 3);
+
   await db.users.update(userId, {
     connectedWearables: next,
-    restingHr: connected ? user.restingHr : Math.max(52, user.restingHr - 1),
-    hrvMs: connected ? user.hrvMs : Math.min(88, user.hrvMs + 3),
+    restingHr: deterministicHr,
+    hrvMs: deterministicHrv,
   });
   return !connected;
 }

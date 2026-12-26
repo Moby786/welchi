@@ -144,6 +144,7 @@ function AuthModalContent({ initialMode }: { initialMode: "login" | "register" }
                 id="auth-name"
                 name="name"
                 type="text"
+                autoComplete="name"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -167,6 +168,7 @@ function AuthModalContent({ initialMode }: { initialMode: "login" | "register" }
               id="auth-email"
               name="email"
               type="email"
+              autoComplete="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -189,6 +191,7 @@ function AuthModalContent({ initialMode }: { initialMode: "login" | "register" }
               id="auth-password"
               name="password"
               type="password"
+              autoComplete={mode === "login" ? "current-password" : "new-password"}
               required
               minLength={6}
               value={password}

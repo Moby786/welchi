@@ -407,6 +407,10 @@ export default function CoachPage() {
           <div ref={scrollListRef} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
             {coachMessages.map((msg) => {
               const isUser = msg.role === "user";
+              const renderedContent =
+                msg.id === "cmsg-eva-welcome"
+                  ? `Доброе утро, ${user.name.split(" ")[0]}. Ваш живой Индекс благополучия сейчас ${wellnessScore.overall} из 100: восстановление ${todayCheckin?.recoveryScore ?? 82}%, ${(todayCheckin?.steps ?? 6240).toLocaleString("ru-RU")} шагов, ${caloriesToday} ккал (${proteinToday} г белка) и серия ${user.streakDays} дней. Голосовой режим и видео-тренировки готовы к запуску ниже.`
+                  : msg.content;
               return (
                 <motion.div
                   key={msg.id}
@@ -426,7 +430,7 @@ export default function CoachPage() {
                         <Sparkles className="w-3 h-3" /> welchi ИИ-Коуч
                       </p>
                     )}
-                    <p>{msg.content}</p>
+                    <p>{renderedContent}</p>
                   </div>
 
                   {msg.actions && msg.actions.length > 0 && (

@@ -52,6 +52,7 @@ export const SEED_PROGRAMS: Program[] = [
     rating: 4.9,
     enrolledCount: 18420,
     coverImage: "/images/program-flex-flow.jpg",
+    previewVideoUrl: "/videos/stretch-flow.mp4",
     description:
       "Глубокое раскрытие суставов, грациозная осанка и плавная мобильность бедер и грудного отдела в спокойном ритме дыхания.",
     highlights: [
@@ -74,6 +75,7 @@ export const SEED_PROGRAMS: Program[] = [
     rating: 4.9,
     enrolledCount: 15890,
     coverImage: "/images/program-pilates-sculpt.jpg",
+    previewVideoUrl: "/videos/morning-sculpt.mp4",
     description:
       "Точный мат-пилатес с контролем как на реформере. Глубокая проработка кора, косых мышц и линий тела за 25 минут утром.",
     highlights: [
@@ -96,6 +98,7 @@ export const SEED_PROGRAMS: Program[] = [
     rating: 4.9,
     enrolledCount: 14950,
     coverImage: "/images/program-sculpt-tone.jpg",
+    previewVideoUrl: "/videos/sculpt-strength.mp4",
     description:
       "Низкоударные силовые потоки с гирей и весом собственного тела для подтянутого тонуса и высокого уровня энергии без перегрузки.",
     highlights: [
@@ -118,6 +121,7 @@ export const SEED_PROGRAMS: Program[] = [
     rating: 4.9,
     enrolledCount: 16280,
     coverImage: "/images/program-posture-relief.jpg",
+    previewVideoUrl: "/videos/posture-relief.mp4",
     description:
       "Снимите зажимы в шее, лопатках и пояснице после долгой работы за экраном с клиническими техниками декомпрессии позвоночника.",
     highlights: [
@@ -139,7 +143,8 @@ export const SEED_PROGRAMS: Program[] = [
     coachRole: "Тренер программ в поездках",
     rating: 4.8,
     enrolledCount: 11340,
-    coverImage: "/images/program-nourish-glow.jpg",
+    coverImage: "/images/program-flex-flow.jpg",
+    previewVideoUrl: "/videos/hotel-reset.mp4",
     description:
       "Компактные 15-минутные комплексы без инвентаря и прыжков: идеально для номера отеля, перелётов и насыщенных командировок.",
     highlights: [
@@ -162,6 +167,7 @@ export const SEED_PROGRAMS: Program[] = [
     rating: 5.0,
     enrolledCount: 12940,
     coverImage: "/images/program-evening-restore.jpg",
+    previewVideoUrl: "/videos/evening-restore.mp4",
     description:
       "Мягкий переход от рабочего дня к глубокому сну: растяжка на полу при тёплом свете, дыхание 4-7-8 и снятие напряжения с челюсти.",
     highlights: [
@@ -186,6 +192,7 @@ export const SEED_WORKOUTS: Workout[] = [
     level: "Средний",
     coachName: "Клара Ванс",
     coverImage: "/images/program-pilates-sculpt.jpg",
+    videoUrl: "/videos/morning-sculpt.mp4",
     focusTags: ["Пилатес", "Кор", "Осанка"],
     equipment: "Коврик",
     isTravelFriendly: true,
@@ -244,6 +251,7 @@ export const SEED_WORKOUTS: Workout[] = [
     level: "Любой уровень",
     coachName: "Клара Ванс",
     coverImage: "/images/program-flex-flow.jpg",
+    videoUrl: "/videos/stretch-flow.mp4",
     focusTags: ["Мобильность", "Гибкость", "Осанка"],
     equipment: "Коврик",
     isTravelFriendly: true,
@@ -303,6 +311,7 @@ export const SEED_WORKOUTS: Workout[] = [
     level: "Средний",
     coachName: "Надя Солис",
     coverImage: "/images/program-sculpt-tone.jpg",
+    videoUrl: "/videos/sculpt-strength.mp4",
     focusTags: ["Ягодицы", "Сила", "Кор"],
     equipment: "Гиря или гантель",
     steps: [
@@ -360,6 +369,7 @@ export const SEED_WORKOUTS: Workout[] = [
     level: "Начинающий",
     coachName: "Елена Ростова",
     coverImage: "/images/program-posture-relief.jpg",
+    videoUrl: "/videos/posture-relief.mp4",
     focusTags: ["Осанка", "Спина", "Мобильность"],
     equipment: "Коврик",
     isTravelFriendly: true,
@@ -410,7 +420,8 @@ export const SEED_WORKOUTS: Workout[] = [
     calories: 110,
     level: "Любой уровень",
     coachName: "Надя Солис",
-    coverImage: "/images/program-nourish-glow.jpg",
+    coverImage: "/images/program-flex-flow.jpg",
+    videoUrl: "/videos/hotel-reset.mp4",
     focusTags: ["Путешествия", "Энергия", "Мобильность"],
     equipment: "Без инвентаря",
     isTravelFriendly: true,
@@ -454,6 +465,7 @@ export const SEED_WORKOUTS: Workout[] = [
     level: "Начинающий",
     coachName: "Майя Лин",
     coverImage: "/images/program-evening-restore.jpg",
+    videoUrl: "/videos/evening-restore.mp4",
     focusTags: ["Сон", "Восстановление", "Дыхание"],
     equipment: "Коврик или подушка",
     isTravelFriendly: true,

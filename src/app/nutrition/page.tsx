@@ -1025,7 +1025,12 @@ export default function NutritionPage() {
                   <X className="w-4 h-4" />
                 </button>
               </div>
+              <label htmlFor="quick-meal-name" className="sr-only">
+                Название блюда
+              </label>
               <input
+                id="quick-meal-name"
+                name="mealName"
                 type="text"
                 required
                 value={qName}
@@ -1049,16 +1054,21 @@ export default function NutritionPage() {
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {[
-                  ["Ккал", qCal, setQCal],
-                  ["Белок", qPro, setQPro],
-                  ["Углев.", qCarb, setQCarb],
-                  ["Жиры", qFat, setQFat],
-                ].map(([label, val, setter]) => (
-                  <div key={label as string}>
-                    <label className="block text-[10px] uppercase text-[#8D7366] mb-1">
+                  ["quick-cal", "Ккал", qCal, setQCal],
+                  ["quick-pro", "Белок", qPro, setQPro],
+                  ["quick-carb", "Углев.", qCarb, setQCarb],
+                  ["quick-fat", "Жиры", qFat, setQFat],
+                ].map(([id, label, val, setter]) => (
+                  <div key={id as string}>
+                    <label
+                      htmlFor={id as string}
+                      className="block text-[10px] uppercase text-[#8D7366] mb-1"
+                    >
                       {label as string}
                     </label>
                     <input
+                      id={id as string}
+                      name={id as string}
                       type="number"
                       min={0}
                       value={val as string}
@@ -1110,7 +1120,12 @@ export default function NutritionPage() {
                   <X className="w-4 h-4" />
                 </button>
               </div>
+              <label htmlFor="recipe-title-input" className="sr-only">
+                Название рецепта
+              </label>
               <input
+                id="recipe-title-input"
+                name="recipeTitle"
                 type="text"
                 required
                 value={rTitle}
@@ -1118,7 +1133,12 @@ export default function NutritionPage() {
                 placeholder="Название рецепта"
                 className="w-full px-4 py-3 rounded-2xl bg-white border border-[#DBC4BB] text-sm"
               />
+              <label htmlFor="recipe-subtitle-input" className="sr-only">
+                Короткое описание
+              </label>
               <input
+                id="recipe-subtitle-input"
+                name="recipeSubtitle"
                 type="text"
                 value={rSubtitle}
                 onChange={(e) => setRSubtitle(e.target.value)}
@@ -1127,8 +1147,15 @@ export default function NutritionPage() {
               />
               <div className="grid grid-cols-5 gap-2">
                 <div className="col-span-2">
-                  <label className="block text-[10px] uppercase text-[#8D7366] mb-1">Приём</label>
+                  <label
+                    htmlFor="recipe-slot-select"
+                    className="block text-[10px] uppercase text-[#8D7366] mb-1"
+                  >
+                    Приём
+                  </label>
                   <select
+                    id="recipe-slot-select"
+                    name="recipeSlot"
                     value={rSlot}
                     onChange={(e) => setRSlot(e.target.value as MealType)}
                     className="w-full px-3 py-2 rounded-xl bg-white border border-[#DBC4BB] text-xs"
@@ -1141,8 +1168,15 @@ export default function NutritionPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[10px] uppercase text-[#8D7366] mb-1">Мин</label>
+                  <label
+                    htmlFor="recipe-prep-input"
+                    className="block text-[10px] uppercase text-[#8D7366] mb-1"
+                  >
+                    Мин
+                  </label>
                   <input
+                    id="recipe-prep-input"
+                    name="recipePrep"
                     type="number"
                     value={rPrep}
                     onChange={(e) => setRPrep(e.target.value)}
@@ -1150,8 +1184,15 @@ export default function NutritionPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] uppercase text-[#8D7366] mb-1">Ккал</label>
+                  <label
+                    htmlFor="recipe-cal-input"
+                    className="block text-[10px] uppercase text-[#8D7366] mb-1"
+                  >
+                    Ккал
+                  </label>
                   <input
+                    id="recipe-cal-input"
+                    name="recipeCal"
                     type="number"
                     value={rCal}
                     onChange={(e) => setRCal(e.target.value)}
@@ -1159,8 +1200,15 @@ export default function NutritionPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] uppercase text-[#8D7366] mb-1">Белок</label>
+                  <label
+                    htmlFor="recipe-pro-input"
+                    className="block text-[10px] uppercase text-[#8D7366] mb-1"
+                  >
+                    Белок
+                  </label>
                   <input
+                    id="recipe-pro-input"
+                    name="recipePro"
                     type="number"
                     value={rPro}
                     onChange={(e) => setRPro(e.target.value)}
@@ -1170,8 +1218,15 @@ export default function NutritionPage() {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[10px] uppercase text-[#8D7366] mb-1">Углев.</label>
+                  <label
+                    htmlFor="recipe-carb-input"
+                    className="block text-[10px] uppercase text-[#8D7366] mb-1"
+                  >
+                    Углев.
+                  </label>
                   <input
+                    id="recipe-carb-input"
+                    name="recipeCarb"
                     type="number"
                     value={rCarb}
                     onChange={(e) => setRCarb(e.target.value)}
@@ -1179,8 +1234,15 @@ export default function NutritionPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] uppercase text-[#8D7366] mb-1">Жиры</label>
+                  <label
+                    htmlFor="recipe-fat-input"
+                    className="block text-[10px] uppercase text-[#8D7366] mb-1"
+                  >
+                    Жиры
+                  </label>
                   <input
+                    id="recipe-fat-input"
+                    name="recipeFat"
                     type="number"
                     value={rFat}
                     onChange={(e) => setRFat(e.target.value)}
@@ -1189,10 +1251,15 @@ export default function NutritionPage() {
                 </div>
               </div>
               <div>
-                <label className="block text-[10px] uppercase text-[#8D7366] mb-1">
+                <label
+                  htmlFor="recipe-ingredients-input"
+                  className="block text-[10px] uppercase text-[#8D7366] mb-1"
+                >
                   Ингредиенты (по одному на строку)
                 </label>
                 <textarea
+                  id="recipe-ingredients-input"
+                  name="recipeIngredients"
                   rows={3}
                   value={rIng}
                   onChange={(e) => setRIng(e.target.value)}
@@ -1200,10 +1267,15 @@ export default function NutritionPage() {
                 />
               </div>
               <div>
-                <label className="block text-[10px] uppercase text-[#8D7366] mb-1">
+                <label
+                  htmlFor="recipe-steps-input"
+                  className="block text-[10px] uppercase text-[#8D7366] mb-1"
+                >
                   Шаги приготовления
                 </label>
                 <textarea
+                  id="recipe-steps-input"
+                  name="recipeSteps"
                   rows={3}
                   value={rSteps}
                   onChange={(e) => setRSteps(e.target.value)}

@@ -144,6 +144,8 @@ function ProgramsContent() {
               <div className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-[#2C1F1A] border border-white/15">
                 <Filter className="w-3.5 h-3.5 text-[#E7B6B3]" />
                 <select
+                  id="program-level-filter"
+                  name="level"
                   aria-label="Уровень подготовки"
                   value={level}
                   onChange={(e) => setLevel(e.target.value as "Все" | ExperienceLevel)}
@@ -312,25 +314,34 @@ function ProgramsContent() {
             {filteredWorkouts.map((wk) => (
               <div
                 key={wk.id}
-                className="rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-4 flex items-center gap-4"
+                className="rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-4 flex items-center gap-3.5 overflow-hidden"
               >
-                <img
-                  src={wk.coverImage}
-                  alt={wk.title}
-                  className="w-20 h-20 rounded-2xl object-cover shrink-0"
-                />
+                <div className="relative w-24 h-20 rounded-2xl overflow-hidden shrink-0 bg-[#1D1512]">
+                  <video
+                    src={wk.videoUrl || "/videos/morning-sculpt.mp4"}
+                    poster={wk.coverImage}
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    className="w-full h-full object-cover"
+                  />
+                  <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-[#16100D]/80 text-[9px] font-semibold text-[#E7B6B3]">
+                    HD
+                  </span>
+                </div>
                 <div className="flex-1 min-w-0">
-                  <span className="text-[10px] uppercase tracking-wider text-[#8D7366]">
+                  <span className="text-[10px] uppercase tracking-wider text-[#8D7366] block truncate">
                     {wk.category} · {wk.coachName}
                   </span>
-                  <h3 className="font-display text-base text-[#2C1F1A] truncate mt-0.5">
+                  <h3 className="font-display text-sm sm:text-base text-[#2C1F1A] line-clamp-2 leading-snug mt-0.5">
                     {wk.title}
                   </h3>
-                  <div className="flex items-center gap-3 text-xs text-[#8D7366] mt-1">
-                    <span className="inline-flex items-center gap-1">
+                  <div className="flex items-center gap-2.5 text-xs text-[#8D7366] mt-1">
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap">
                       <Clock className="w-3 h-3" /> {wk.durationMin} м
                     </span>
-                    <span className="inline-flex items-center gap-1">
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap">
                       <Flame className="w-3 h-3" /> {wk.calories} ккал
                     </span>
                   </div>

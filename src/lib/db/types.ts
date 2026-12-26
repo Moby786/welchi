@@ -77,6 +77,7 @@ export interface Workout {
   level: ExperienceLevel;
   coachName: string;
   coverImage: string;
+  videoUrl: string;
   focusTags: string[];
   equipment: string;
   isTravelFriendly?: boolean;
@@ -97,6 +98,7 @@ export interface Program {
   rating: number;
   enrolledCount: number;
   coverImage: string;
+  previewVideoUrl: string;
   description: string;
   highlights: string[];
   focusTags: string[];

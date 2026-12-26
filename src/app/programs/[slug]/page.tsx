@@ -103,12 +103,16 @@ export default function ProgramDetailPage() {
     <div className="min-h-screen bg-[#F2ECE8] pb-16">
       <section className="relative bg-[#17100D] text-[#FAF7F5] overflow-hidden">
         <div className="absolute inset-0">
-          <img
-            src={program.coverImage}
-            alt={program.title}
-            className="w-full h-full object-cover opacity-45"
+          <video
+            src={program.previewVideoUrl || "/videos/morning-sculpt.mp4"}
+            poster={program.coverImage}
+            autoPlay
+            loop
+            muted
+            playsInline
+            className="w-full h-full object-cover opacity-50"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#17100D] via-[#17100D]/85 to-[#17100D]/40" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#17100D] via-[#17100D]/82 to-[#17100D]/35" />
         </div>
 
         <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16">

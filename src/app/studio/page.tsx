@@ -25,6 +25,8 @@ import {
   Trash2,
   Check,
   Flower2,
+  RefreshCw,
+  Video,
 } from "lucide-react";
 import {
   addScheduleItem,
@@ -103,6 +105,8 @@ export default function StudioPage() {
   const [newTime, setNewTime] = useState("18:30");
   const [newTitle, setNewTitle] = useState("");
   const [scoreBreakdownOpen, setScoreBreakdownOpen] = useState(false);
+  const [activeMetric, setActiveMetric] = useState<"sleep" | "recovery" | "steps">("steps");
+  const [syncingSensors, setSyncingSensors] = useState(false);
 
   const todayMacros = useMemo(
     () =>
@@ -227,93 +231,101 @@ export default function StudioPage() {
     notify("Событие добавлено в Умное расписание.");
   }
 
-  return (
-    <div className="min-h-screen bg-[#F2ECE8] pb-16">
-      {/* REDESIGNED LUXURY DARK ESPRESSO DASHBOARD HERO (SCREENSHOT 5 + THREE.JS ORB) */}
-      <section className="bg-gradient-to-b from-[#1A120F] via-[#221713] to-[#2C1F1A] text-[#FAF7F5] border-b border-white/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            {/* Left: Greeting + Wellness Score 86/100 + 3 Signature Tiles */}
-            <div className="lg:col-span-7 space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-[11px] uppercase tracking-[0.22em] text-[#E7B6B3]">
-                    ВАШ ЕЖЕДНЕВНЫЙ ВЕЛНЕС
-                  </p>
-                  <h1 className="font-display text-3xl sm:text-5xl font-light mt-1.5">
-                    Доброе утро, {user.name.split(" ")[0]}.
-                  </h1>
-                  <p className="text-sm text-[#DBC4BB]/80 mt-1">Уделите время себе сегодня.</p>
-                </div>
+  async function handleSyncRecovery() {
+    if (!user || syncingSensors) return;
+    setSyncingSensors(true);
+    setTimeout(async () => {
+      const nextRecovery = Math.min(96, Math.max(74, Math.round(70 + sleepHours * 1.6)));
+      await upsertTodayCheckin(user.id, { recoveryScore: nextRecovery });
+      setSyncingSensors(false);
+      notify(`Биометрия обновлена: ресурс ${nextRecovery}%, пульс покоя ${user.restingHr} уд/м.`);
+    }, 600);
+  }
 
-                <div className="flex items-center gap-2">
-                  <span className="px-3.5 py-2 rounded-2xl bg-white/8 border border-white/10 inline-flex items-center gap-2 text-xs">
-                    <Flame className="w-4 h-4 text-[#E7B6B3]" />
+  return (
+    <div className="min-h-screen bg-[#F2ECE8] pb-16 overflow-x-hidden">
+      {/* DARK ESPRESSO PERSONAL DASHBOARD HERO */}
+      <section className="bg-gradient-to-b from-[#1A120F] via-[#221713] to-[#2C1F1A] text-[#FAF7F5] border-b border-white/10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-12">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-8 items-start">
+            {/* Left Column: Greeting, Wellness Score 3D Orb, 3 Clean Metric Cards + Interactive Stepper */}
+            <div className="lg:col-span-7 space-y-5 min-w-0">
+              <div className="space-y-3">
+                <p className="text-[11px] uppercase tracking-[0.22em] text-[#E7B6B3]">
+                  ВАШ ЕЖЕДНЕВНЫЙ ВЕЛНЕС
+                </p>
+                <h1 className="font-display text-3xl sm:text-5xl font-light leading-tight">
+                  Доброе утро, {user.name.split(" ")[0]}.
+                </h1>
+                <p className="text-sm text-[#DBC4BB]/80">Уделите время себе сегодня.</p>
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <span className="px-3.5 py-2 rounded-full bg-white/8 border border-white/10 inline-flex items-center gap-2 text-xs whitespace-nowrap">
+                    <Flame className="w-4 h-4 text-[#E7B6B3] shrink-0" />
                     <span className="font-semibold tabular-nums">{user.streakDays} дн. серия</span>
                   </span>
                   <button
                     type="button"
                     onClick={openPostureModal}
-                    className="px-3.5 py-2 rounded-2xl bg-[#E7B6B3]/18 hover:bg-[#E7B6B3]/28 border border-[#E7B6B3]/35 text-xs font-medium text-[#E7B6B3] inline-flex items-center gap-1.5"
+                    aria-label="Запустить 3D-анализ осанки"
+                    className="px-3.5 py-2 rounded-full bg-[#E7B6B3]/18 hover:bg-[#E7B6B3]/28 border border-[#E7B6B3]/35 text-xs font-medium text-[#E7B6B3] inline-flex items-center gap-1.5 whitespace-nowrap"
                   >
-                    <ScanLine className="w-4 h-4" />
-                    <span className="hidden sm:inline">3D-осанка</span>
+                    <ScanLine className="w-4 h-4 shrink-0" />
+                    <span>3D-осанка</span>
                   </button>
                 </div>
               </div>
 
-              {/* Wellness Score Row with Live Three.js 3D Aura Orb */}
-              <div className="rounded-3xl bg-white/5 border border-white/10 p-5 sm:p-6">
-                <div className="flex items-center justify-between gap-4">
-                  <div>
+              {/* Wellness Score + Live Three.js Orb */}
+              <div className="rounded-3xl bg-white/5 border border-white/10 p-4 sm:p-6 overflow-hidden">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
                     <p className="text-xs text-[#DBC4BB]/80">Индекс благополучия</p>
                     <div className="flex items-baseline gap-1.5 mt-1 whitespace-nowrap">
-                      <span className="font-display text-5xl sm:text-6xl font-light text-[#E7B6B3] tabular-nums">
+                      <span className="font-display text-4xl sm:text-6xl font-light text-[#E7B6B3] tabular-nums">
                         {wellnessScore.overall}
                       </span>
-                      <span className="text-sm sm:text-base text-[#DBC4BB]/70 whitespace-nowrap">
-                        / 100
-                      </span>
+                      <span className="text-sm sm:text-base text-[#DBC4BB]/70">/ 100</span>
                     </div>
-                    <p className="text-xs sm:text-sm text-[#DBC4BB]/85 mt-1.5">
+                    <p className="text-xs sm:text-sm text-[#DBC4BB]/85 mt-1 leading-snug">
                       Вы формируете отличные привычки.
                     </p>
                     <button
                       type="button"
                       onClick={() => setScoreBreakdownOpen((v) => !v)}
-                      className="mt-2.5 text-xs font-semibold text-[#E7B6B3] hover:text-white underline underline-offset-4"
+                      className="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-[#E7B6B3] hover:text-white underline underline-offset-4 whitespace-nowrap"
                     >
-                      {scoreBreakdownOpen ? "Скрыть детали индекса" : "Разбор 6 показателей →"}
+                      <span>{scoreBreakdownOpen ? "Скрыть детали" : "Разбор 6 показателей"}</span>
+                      <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                     </button>
                   </div>
 
-                  {/* Three.js Organic Pulsing 3D Chi Orb */}
-                  <div className="relative w-32 h-32 sm:w-36 sm:h-36 shrink-0">
+                  <div className="relative w-24 h-24 sm:w-36 sm:h-36 shrink-0">
                     <ThreeWellnessOrb
                       score={wellnessScore.overall}
                       tone="blush"
                       className="w-full h-full"
                     />
                     <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                      <Check className="w-6 h-6 text-[#FAF7F5] drop-shadow" />
+                      <Check className="w-5 h-5 sm:w-6 sm:h-6 text-[#FAF7F5] drop-shadow" />
                     </span>
                   </div>
                 </div>
 
                 {scoreBreakdownOpen && (
-                  <div className="mt-5 pt-4 border-t border-white/10 grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+                  <div className="mt-5 pt-4 border-t border-white/10 grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
                     {[
                       ["Сон", wellnessScore.sleepScore],
                       ["Движение", wellnessScore.movementScore],
                       ["Питание", wellnessScore.nutritionScore],
-                      ["Восстановление", wellnessScore.recoveryScore],
-                      ["Стресс-баланс", wellnessScore.stressScore],
-                      ["Регулярность", wellnessScore.consistencyScore],
+                      ["Ресурс", wellnessScore.recoveryScore],
+                      ["Стресс", wellnessScore.stressScore],
+                      ["Ритм", wellnessScore.consistencyScore],
                     ].map(([label, val]) => (
-                      <div key={label as string} className="rounded-2xl bg-[#1D1512] p-3">
-                        <div className="flex justify-between text-[#DBC4BB] mb-1.5">
-                          <span>{label as string}</span>
-                          <span className="font-semibold text-[#E7B6B3] tabular-nums">
+                      <div key={label as string} className="rounded-2xl bg-[#1D1512] p-3 min-w-0">
+                        <div className="flex items-center justify-between gap-2 text-[#DBC4BB] mb-1.5">
+                          <span className="truncate text-[11px]">{label as string}</span>
+                          <span className="font-semibold text-[#E7B6B3] tabular-nums shrink-0">
                             {val as number}
                           </span>
                         </div>
@@ -329,81 +341,151 @@ export default function StudioPage() {
                 )}
               </div>
 
-              {/* 3 Signature Metric Cards (Sleep 8ч 12м, Recovery 82%, Movement 6 240) */}
-              <div className="grid grid-cols-3 gap-3">
-                <div className="rounded-2xl bg-[#342520]/85 border border-white/10 p-3.5 sm:p-4 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <Moon className="w-4 h-4 text-[#E7B6B3]" />
-                    <div className="flex gap-1">
-                      <button
-                        type="button"
-                        aria-label="Уменьшить сон"
-                        onClick={() =>
-                          upsertTodayCheckin(user.id, {
-                            sleepHours: Math.max(4, Number((sleepHours - 0.5).toFixed(1))),
-                          })
-                        }
-                        className="w-5 h-5 rounded-full bg-white/10 flex items-center justify-center text-[10px]"
-                      >
-                        -
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Увеличить сон"
-                        onClick={() =>
-                          upsertTodayCheckin(user.id, {
-                            sleepHours: Math.min(12, Number((sleepHours + 0.5).toFixed(1))),
-                          })
-                        }
-                        className="w-5 h-5 rounded-full bg-white/10 flex items-center justify-center text-[10px]"
-                      >
-                        +
-                      </button>
-                    </div>
-                  </div>
-                  <p className="font-display text-base sm:text-2xl tabular-nums whitespace-nowrap">
-                    {formatSleep(sleepHours)}
-                  </p>
-                  <p className="text-[11px] text-[#DBC4BB]/75">Сон</p>
+              {/* 3 Clean Symmetrical Metric Tiles (Tap to adjust smoothly in the bar below!) */}
+              <div className="space-y-3">
+                <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setActiveMetric("sleep")}
+                    className={`rounded-2xl p-3 sm:p-4 text-left border transition-all min-w-0 ${
+                      activeMetric === "sleep"
+                        ? "bg-[#3E2C25] border-[#E7B6B3]/60 shadow-md"
+                        : "bg-[#342520]/80 border-white/10 hover:border-white/25"
+                    }`}
+                  >
+                    <Moon className="w-4 h-4 text-[#E7B6B3] mb-2" />
+                    <p className="font-display text-base sm:text-2xl tabular-nums whitespace-nowrap">
+                      {formatSleep(sleepHours)}
+                    </p>
+                    <p className="text-[11px] text-[#DBC4BB]/80 mt-0.5 truncate">Сон</p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveMetric("recovery")}
+                    className={`rounded-2xl p-3 sm:p-4 text-left border transition-all min-w-0 ${
+                      activeMetric === "recovery"
+                        ? "bg-[#3E2C25] border-[#E7B6B3]/60 shadow-md"
+                        : "bg-[#342520]/80 border-white/10 hover:border-white/25"
+                    }`}
+                  >
+                    <Heart className="w-4 h-4 text-[#E7B6B3] mb-2" />
+                    <p className="font-display text-base sm:text-2xl tabular-nums whitespace-nowrap">
+                      {recovery}%
+                    </p>
+                    <p className="text-[11px] text-[#DBC4BB]/80 mt-0.5 truncate">Ресурс</p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveMetric("steps")}
+                    className={`rounded-2xl p-3 sm:p-4 text-left border transition-all min-w-0 ${
+                      activeMetric === "steps"
+                        ? "bg-[#3E2C25] border-[#E7B6B3]/60 shadow-md"
+                        : "bg-[#342520]/80 border-white/10 hover:border-white/25"
+                    }`}
+                  >
+                    <Footprints className="w-4 h-4 text-[#E7B6B3] mb-2" />
+                    <p className="font-display text-base sm:text-2xl tabular-nums whitespace-nowrap">
+                      {steps.toLocaleString("ru-RU")}
+                    </p>
+                    <p className="text-[11px] text-[#DBC4BB]/80 mt-0.5 truncate">Движение</p>
+                  </button>
                 </div>
 
-                <div className="rounded-2xl bg-[#342520]/85 border border-white/10 p-3 sm:p-4 space-y-2 min-w-0">
-                  <div className="flex items-center justify-between gap-1">
-                    <Heart className="w-4 h-4 text-[#E7B6B3] shrink-0" />
-                    <span className="text-[10px] text-[#DBC4BB]/70 tabular-nums whitespace-nowrap">
-                      {user.restingHr} уд
-                    </span>
-                  </div>
-                  <p className="font-display text-base sm:text-2xl tabular-nums whitespace-nowrap">
-                    {recovery}%
-                  </p>
-                  <p className="text-[11px] text-[#DBC4BB]/75 truncate">Ресурс</p>
-                </div>
+                {/* Spacious 44px Touch-Friendly Quick Control Bar for Selected Metric */}
+                <div className="rounded-2xl bg-[#201612] border border-white/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                  {activeMetric === "sleep" && (
+                    <>
+                      <span className="text-xs text-[#DBC4BB]">
+                        Длительность сна: <strong className="text-white">{formatSleep(sleepHours)}</strong>
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          aria-label="Уменьшить сон на 30 минут"
+                          onClick={async () => {
+                            const next = Math.max(4, Number((sleepHours - 0.5).toFixed(1)));
+                            await upsertTodayCheckin(user.id, { sleepHours: next });
+                            notify(`Сон обновлён: ${formatSleep(next)}.`, "info");
+                          }}
+                          className="h-9 px-3.5 rounded-full bg-white/10 hover:bg-white/18 text-xs font-semibold text-[#FAF7F5] inline-flex items-center gap-1"
+                        >
+                          <Minus className="w-3.5 h-3.5" /> 30 мин
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Увеличить сон на 30 минут"
+                          onClick={async () => {
+                            const next = Math.min(12, Number((sleepHours + 0.5).toFixed(1)));
+                            await upsertTodayCheckin(user.id, { sleepHours: next });
+                            notify(`Сон обновлён: ${formatSleep(next)}.`);
+                          }}
+                          className="h-9 px-3.5 rounded-full bg-[#E7B6B3] hover:bg-[#F1CBC8] text-xs font-semibold text-[#2C1F1A] inline-flex items-center gap-1"
+                        >
+                          <Plus className="w-3.5 h-3.5" /> 30 мин
+                        </button>
+                      </div>
+                    </>
+                  )}
 
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const next = await addSteps(user.id, 1000);
-                    notify(`+1 000 шагов записано (всего ${next.toLocaleString("ru-RU")}).`);
-                  }}
-                  className="rounded-2xl bg-[#342520]/85 hover:bg-[#402E27] border border-white/10 p-3 sm:p-4 space-y-2 text-left transition-colors min-w-0"
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <Footprints className="w-4 h-4 text-[#E7B6B3] shrink-0" />
-                    <span className="text-[10px] text-[#E7B6B3] font-semibold whitespace-nowrap">
-                      +1K
-                    </span>
-                  </div>
-                  <p className="font-display text-base sm:text-2xl tabular-nums whitespace-nowrap">
-                    {steps.toLocaleString("ru-RU")}
-                  </p>
-                  <p className="text-[11px] text-[#DBC4BB]/75 truncate">Движение</p>
-                </button>
+                  {activeMetric === "recovery" && (
+                    <>
+                      <span className="text-xs text-[#DBC4BB]">
+                        Пульс покоя <strong className="text-white">{user.restingHr} уд/м</strong> ·
+                        HRV <strong className="text-white">{user.hrvMs} мс</strong>
+                      </span>
+                      <button
+                        type="button"
+                        disabled={syncingSensors}
+                        onClick={handleSyncRecovery}
+                        className="h-9 px-4 rounded-full bg-[#E7B6B3] hover:bg-[#F1CBC8] text-xs font-semibold text-[#2C1F1A] inline-flex items-center gap-1.5 disabled:opacity-60"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${syncingSensors ? "animate-spin" : ""}`} />
+                        <span>{syncingSensors ? "Синхронизация..." : "Обновить ресурс"}</span>
+                      </button>
+                    </>
+                  )}
+
+                  {activeMetric === "steps" && (
+                    <>
+                      <span className="text-xs text-[#DBC4BB]">
+                        Цель шагов:{" "}
+                        <strong className="text-white tabular-nums">
+                          {steps.toLocaleString("ru-RU")} /{" "}
+                          {user.dailyStepsTarget.toLocaleString("ru-RU")}
+                        </strong>
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const next = await addSteps(user.id, -500);
+                            notify(`Шаги: ${next.toLocaleString("ru-RU")}.`, "info");
+                          }}
+                          className="h-9 px-3 rounded-full bg-white/10 hover:bg-white/18 text-xs font-semibold text-[#FAF7F5]"
+                        >
+                          -500
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const next = await addSteps(user.id, 1000);
+                            notify(`+1 000 шагов (всего ${next.toLocaleString("ru-RU")}).`);
+                          }}
+                          className="h-9 px-4 rounded-full bg-[#E7B6B3] hover:bg-[#F1CBC8] text-xs font-semibold text-[#2C1F1A]"
+                        >
+                          +1 000 шагов
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
             </div>
 
-            {/* Right: Personalized Plan Card matching Screenshot 5 */}
-            <div className="lg:col-span-5 space-y-3">
+            {/* Right Column: LIVE HD INSTRUCTOR VIDEO PERSONAL PLAN CARD */}
+            <div className="lg:col-span-5 space-y-3 min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-display text-lg sm:text-xl text-[#FAF7F5]">
                   Ваш персональный план
@@ -418,30 +500,43 @@ export default function StudioPage() {
               </div>
 
               {adaptiveWorkout && (
-                <div className="relative rounded-[2rem] overflow-hidden aspect-[4/3] border border-white/12 shadow-2xl group">
-                  <img
-                    src={adaptiveWorkout.coverImage}
-                    alt={adaptiveWorkout.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#16100D]/95 via-[#16100D]/30 to-transparent" />
-                  <div className="absolute bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 rounded-2xl bg-[#231915]/92 backdrop-blur-md border border-white/12 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="rounded-[2rem] overflow-hidden border border-white/12 bg-[#231915] shadow-2xl">
+                  {/* Live Auto-Playing Instructor Video Viewport */}
+                  <div className="relative aspect-video bg-black overflow-hidden">
+                    <video
+                      key={adaptiveWorkout.videoUrl}
+                      src={adaptiveWorkout.videoUrl || "/videos/morning-sculpt.mp4"}
+                      poster={adaptiveWorkout.coverImage}
+                      autoPlay
+                      loop
+                      muted
+                      playsInline
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#231915]/70 via-transparent to-[#16100D]/30" />
+                    <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#16100D]/80 backdrop-blur-md border border-[#E7B6B3]/35 text-[10px] font-semibold text-[#E7B6B3] inline-flex items-center gap-1.5">
+                      <Video className="w-3 h-3" /> HD Видео · {adaptiveWorkout.coachName}
+                    </span>
+                  </div>
+
+                  {/* Clean Dedicated Info + CTA Footer (Zero overlap over video!) */}
+                  <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
                     <div className="min-w-0">
-                      <p className="font-display text-base sm:text-xl text-[#FAF7F5] leading-snug">
+                      <p className="font-display text-lg sm:text-xl text-[#FAF7F5] leading-snug">
                         {adaptiveWorkout.title}
                       </p>
-                      <p className="text-xs text-[#DBC4BB]/80 mt-0.5">
-                        {adaptiveWorkout.category} · {adaptiveWorkout.durationMin} минут ·{" "}
+                      <p className="text-xs text-[#DBC4BB]/80 mt-1">
+                        {adaptiveWorkout.category} · {adaptiveWorkout.durationMin} мин ·{" "}
                         {adaptiveWorkout.calories} ккал
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => openWorkoutPlayer(adaptiveWorkout.id)}
-                      className="w-full sm:w-auto justify-center px-5 py-2.5 sm:py-3 rounded-full bg-[#E7B6B3] hover:bg-[#F1CBC8] text-[#2C1F1A] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 shadow-lg"
+                      className="w-full sm:w-auto justify-center px-6 py-3 rounded-full bg-[#E7B6B3] hover:bg-[#F1CBC8] text-[#2C1F1A] text-xs font-bold inline-flex items-center gap-2 shrink-0 shadow-lg"
                     >
                       <Play className="w-3.5 h-3.5 fill-[#2C1F1A]" />
-                      <span>Начать</span>
+                      <span>Смотреть и начать</span>
                     </button>
                   </div>
                 </div>
@@ -452,13 +547,10 @@ export default function StudioPage() {
       </section>
 
       {/* BODY OF WELCHI OS DASHBOARD */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-6">
-        {/* ADAPTIVE MODES: Travel Mode, Recovery Mode, Women's Wellness (Screenshot 4) */}
-        <section
-          id="modes"
-          className="scroll-mt-24 grid grid-cols-1 lg:grid-cols-12 gap-5"
-        >
-          <div className="lg:col-span-5 rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-6 space-y-4">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-7 space-y-6">
+        {/* ADAPTIVE MODES & WOMEN'S WELLNESS */}
+        <section id="modes" className="scroll-mt-24 grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-5 rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-5 sm:p-6 space-y-4 overflow-hidden">
             <div>
               <p className="text-xs font-semibold uppercase tracking-widest text-[#8D7366]">
                 АДАПТИВНЫЕ РЕЖИМЫ
@@ -476,7 +568,7 @@ export default function StudioPage() {
                   await updateUserProfile(user.id, { travelMode: next, recoveryMode: false });
                   notify(
                     next
-                      ? "Режим путешествий включён: тренировки адаптированы под номер отеля."
+                      ? "Режим путешествий включён: видео-план обновлён для отеля."
                       : "Режим путешествий отключён.",
                     "info"
                   );
@@ -487,17 +579,25 @@ export default function StudioPage() {
                     : "bg-white hover:bg-[#F5EFEA] border-[#E5D9D1] text-[#2C1F1A]"
                 }`}
               >
-                <div className="flex items-center gap-3">
-                  <Plane className={`w-5 h-5 ${user.travelMode ? "text-[#E7B6B3]" : "text-[#8D7366]"}`} />
-                  <div>
+                <div className="flex items-start gap-3 min-w-0">
+                  <Plane
+                    className={`w-5 h-5 shrink-0 mt-0.5 ${
+                      user.travelMode ? "text-[#E7B6B3]" : "text-[#8D7366]"
+                    }`}
+                  />
+                  <div className="min-w-0">
                     <p className="text-sm font-semibold">Режим путешествий</p>
-                    <p className={`text-xs ${user.travelMode ? "text-[#DBC4BB]/80" : "text-[#8D7366]"}`}>
+                    <p
+                      className={`text-xs leading-snug mt-0.5 ${
+                        user.travelMode ? "text-[#DBC4BB]/80" : "text-[#8D7366]"
+                      }`}
+                    >
                       Короткие сессии без инвентаря для отелей и перелётов
                     </p>
                   </div>
                 </div>
                 <span
-                  className={`px-3 py-1 rounded-full text-[11px] font-semibold shrink-0 ${
+                  className={`px-3 py-1 rounded-full text-[11px] font-semibold shrink-0 whitespace-nowrap ${
                     user.travelMode ? "bg-[#E7B6B3] text-[#2C1F1A]" : "bg-[#EFE7E1] text-[#4B362F]"
                   }`}
                 >
@@ -512,7 +612,7 @@ export default function StudioPage() {
                   await updateUserProfile(user.id, { recoveryMode: next, travelMode: false });
                   notify(
                     next
-                      ? "Режим восстановления активен: нагрузка смягчена для нервной системы."
+                      ? "Режим восстановления активен: нагрузка смягчена."
                       : "Режим восстановления отключён.",
                     "info"
                   );
@@ -523,14 +623,16 @@ export default function StudioPage() {
                     : "bg-white hover:bg-[#F5EFEA] border-[#E5D9D1] text-[#2C1F1A]"
                 }`}
               >
-                <div className="flex items-center gap-3">
+                <div className="flex items-start gap-3 min-w-0">
                   <BatteryCharging
-                    className={`w-5 h-5 ${user.recoveryMode ? "text-[#E7B6B3]" : "text-[#8D7366]"}`}
+                    className={`w-5 h-5 shrink-0 mt-0.5 ${
+                      user.recoveryMode ? "text-[#E7B6B3]" : "text-[#8D7366]"
+                    }`}
                   />
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-sm font-semibold">Режим восстановления</p>
                     <p
-                      className={`text-xs ${
+                      className={`text-xs leading-snug mt-0.5 ${
                         user.recoveryMode ? "text-[#DBC4BB]/80" : "text-[#8D7366]"
                       }`}
                     >
@@ -539,8 +641,10 @@ export default function StudioPage() {
                   </div>
                 </div>
                 <span
-                  className={`px-3 py-1 rounded-full text-[11px] font-semibold shrink-0 ${
-                    user.recoveryMode ? "bg-[#E7B6B3] text-[#2C1F1A]" : "bg-[#EFE7E1] text-[#4B362F]"
+                  className={`px-3 py-1 rounded-full text-[11px] font-semibold shrink-0 whitespace-nowrap ${
+                    user.recoveryMode
+                      ? "bg-[#E7B6B3] text-[#2C1F1A]"
+                      : "bg-[#EFE7E1] text-[#4B362F]"
                   }`}
                 >
                   {user.recoveryMode ? "Вкл" : "Выкл"}
@@ -549,15 +653,15 @@ export default function StudioPage() {
             </div>
           </div>
 
-          {/* Women's Wellness Cycle Sync */}
-          <div className="lg:col-span-7 rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
+          {/* Women's Wellness Cycle Sync (Clear ON / OFF visual state!) */}
+          <div className="lg:col-span-7 rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-5 sm:p-6 space-y-4 overflow-hidden">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
                 <p className="text-xs font-semibold uppercase tracking-widest text-[#8D7366] flex items-center gap-1.5">
-                  <Flower2 className="w-3.5 h-3.5" /> ЖЕНСКОЕ ЗДОРОВЬЕ · СИНХРОНИЗАЦИЯ ЦИКЛА
+                  <Flower2 className="w-3.5 h-3.5 shrink-0" /> ЖЕНСКОЕ ЗДОРОВЬЕ
                 </p>
                 <h2 className="font-display text-xl text-[#2C1F1A] mt-0.5">
-                  Адаптация тренировок по фазе цикла
+                  Синхронизация с фазой цикла
                 </h2>
               </div>
               <button
@@ -566,73 +670,95 @@ export default function StudioPage() {
                   const next = !user.cycleTrackingEnabled;
                   await updateUserProfile(user.id, { cycleTrackingEnabled: next });
                   notify(
-                    next ? "Синхронизация цикла включена." : "Синхронизация цикла скрыта.",
+                    next
+                      ? "Синхронизация цикла включена: план адаптируется по фазам."
+                      : "Синхронизация цикла приостановлена.",
                     "info"
                   );
                 }}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold ${
+                className={`px-4 py-2 rounded-full text-xs font-semibold shrink-0 whitespace-nowrap transition-colors ${
                   user.cycleTrackingEnabled
                     ? "bg-[#2C1F1A] text-[#E7B6B3]"
-                    : "bg-[#EFE7E1] text-[#4B362F]"
+                    : "bg-[#EFE7E1] hover:bg-[#E4D6CD] text-[#4B362F]"
                 }`}
               >
-                {user.cycleTrackingEnabled ? "Активно" : "Включить"}
+                {user.cycleTrackingEnabled ? "Включено" : "Включить"}
               </button>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {CYCLE_PHASES.map((ph) => {
-                const selected = user.cyclePhase === ph.id;
-                return (
-                  <button
-                    key={ph.id}
-                    type="button"
-                    onClick={async () => {
-                      await setCyclePhase(user.id, ph.id);
-                      notify(`Фаза цикла обновлена: ${ph.label}. План адаптирован.`);
-                    }}
-                    className={`py-2.5 px-3 rounded-2xl text-xs font-medium border transition-all ${
-                      selected
-                        ? "bg-[#E7B6B3] text-[#2C1F1A] border-[#E7B6B3] font-semibold"
-                        : "bg-white text-[#4B362F] border-[#E5D9D1] hover:border-[#8D7366]"
-                    }`}
-                  >
-                    {ph.label}
-                  </button>
-                );
-              })}
-            </div>
+            {user.cycleTrackingEnabled ? (
+              <>
+                <div className="grid grid-cols-2 xl:grid-cols-4 gap-2">
+                  {CYCLE_PHASES.map((ph) => {
+                    const selected = user.cyclePhase === ph.id;
+                    return (
+                      <button
+                        key={ph.id}
+                        type="button"
+                        onClick={async () => {
+                          await setCyclePhase(user.id, ph.id);
+                          notify(`Фаза цикла обновлена: ${ph.label}. План адаптирован.`);
+                        }}
+                        className={`py-2.5 px-2 sm:px-3 rounded-2xl text-[11px] sm:text-xs font-medium border transition-all text-center ${
+                          selected
+                            ? "bg-[#E7B6B3] text-[#2C1F1A] border-[#E7B6B3] font-semibold"
+                            : "bg-white text-[#4B362F] border-[#E5D9D1] hover:border-[#8D7366]"
+                        }`}
+                      >
+                        {ph.label}
+                      </button>
+                    );
+                  })}
+                </div>
 
-            <div className="rounded-2xl bg-[#F2ECE8] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <p className="text-xs sm:text-sm text-[#4B362F] leading-relaxed">
-                <strong className="text-[#2C1F1A]">{activePhaseMeta.label} фаза:</strong>{" "}
-                {activePhaseMeta.tip}
-              </p>
-              <Link
-                href="/coach"
-                className="px-4 py-2 rounded-full bg-[#2C1F1A] text-[#FAF7F5] text-xs font-semibold shrink-0 self-start sm:self-center"
-              >
-                Спросить ИИ-коуча
-              </Link>
-            </div>
+                <div className="rounded-2xl bg-[#F2ECE8] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <p className="text-xs sm:text-sm text-[#4B362F] leading-relaxed">
+                    <strong className="text-[#2C1F1A]">{activePhaseMeta.label} фаза:</strong>{" "}
+                    {activePhaseMeta.tip}
+                  </p>
+                  <Link
+                    href="/coach"
+                    className="px-4 py-2.5 rounded-full bg-[#2C1F1A] text-[#FAF7F5] text-xs font-semibold shrink-0 self-start sm:self-center whitespace-nowrap"
+                  >
+                    Спросить ИИ-коуча
+                  </Link>
+                </div>
+              </>
+            ) : (
+              <div className="rounded-2xl bg-[#F2ECE8] border border-dashed border-[#DBC4BB] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <p className="text-xs sm:text-sm text-[#8D7366] leading-relaxed">
+                  Адаптация по циклу сейчас отключена. Тренировочный план строится на основе сна,
+                  восстановления и выбранных режимов.
+                </p>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await updateUserProfile(user.id, { cycleTrackingEnabled: true });
+                    notify("Синхронизация цикла включена.");
+                  }}
+                  className="px-4 py-2.5 rounded-full bg-[#2C1F1A] hover:bg-[#4B362F] text-[#FAF7F5] text-xs font-semibold shrink-0 self-start sm:self-center whitespace-nowrap"
+                >
+                  Активировать
+                </button>
+              </div>
+            )}
           </div>
         </section>
 
-        {/* SMART SCHEDULING + WEARABLES (SCREENSHOT 4) */}
+        {/* SMART SCHEDULING (Zero collisions on 360px!) + WEARABLES (Deterministic HRV!) */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Smart Scheduling */}
-          <div className="lg:col-span-7 rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
+          <div className="lg:col-span-7 rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-5 sm:p-6 space-y-4 overflow-hidden">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
                 <p className="text-xs font-semibold uppercase tracking-widest text-[#8D7366] flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5" /> УМНОЕ РАСПИСАНИЕ
+                  <Calendar className="w-3.5 h-3.5 shrink-0" /> УМНОЕ РАСПИСАНИЕ
                 </p>
                 <h2 className="font-display text-xl text-[#2C1F1A] mt-0.5">
                   Ритуалы в календаре дня
                 </h2>
               </div>
-              <span className="text-xs text-[#8D7366] tabular-nums">
-                {scheduleItems.filter((s) => s.completed).length} / {scheduleItems.length} выполнено
+              <span className="text-xs font-medium text-[#8D7366] tabular-nums whitespace-nowrap shrink-0 pt-1">
+                {scheduleItems.filter((s) => s.completed).length} / {scheduleItems.length} готово
               </span>
             </div>
 
@@ -640,14 +766,15 @@ export default function StudioPage() {
               {scheduleItems.map((item) => (
                 <div
                   key={item.id}
-                  className="rounded-2xl bg-white border border-[#ECE2DC] px-4 py-3 flex items-center justify-between gap-3"
+                  className="rounded-2xl bg-white border border-[#ECE2DC] p-3.5 sm:px-4 sm:py-3.5 space-y-2.5"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  {/* Row 1: Checkbox, Time, Full Wrapping Title, Trash */}
+                  <div className="flex items-start gap-3">
                     <button
                       type="button"
                       onClick={() => toggleScheduleItem(item.id)}
                       aria-label={`Отметить ${item.title}`}
-                      className={`w-6 h-6 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
+                      className={`mt-0.5 w-6 h-6 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
                         item.completed
                           ? "bg-[#2C1F1A] border-[#2C1F1A] text-[#E7B6B3]"
                           : "border-[#DBC4BB] hover:border-[#2C1F1A]"
@@ -655,40 +782,41 @@ export default function StudioPage() {
                     >
                       {item.completed && <Check className="w-3.5 h-3.5" />}
                     </button>
-                    <span className="text-xs font-bold text-[#8D7366] tabular-nums shrink-0">
+                    <span className="mt-0.5 text-xs font-bold text-[#8D7366] tabular-nums shrink-0">
                       {item.time}
                     </span>
-                    <div className="min-w-0">
-                      <p
-                        className={`text-sm font-medium truncate ${
-                          item.completed ? "line-through text-[#8D7366]" : "text-[#2C1F1A]"
-                        }`}
-                      >
-                        {item.title}
-                      </p>
-                      <p className="text-[11px] text-[#8D7366]">
-                        {item.category} · {item.durationMin} мин
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {item.workoutId && (
-                      <button
-                        type="button"
-                        onClick={() => openWorkoutPlayer(item.workoutId!)}
-                        className="px-3 py-1.5 rounded-full bg-[#E7B6B3]/40 hover:bg-[#E7B6B3] text-[#2C1F1A] text-[11px] font-semibold"
-                      >
-                        Старт
-                      </button>
-                    )}
+                    <p
+                      className={`flex-1 min-w-0 text-sm font-medium leading-snug ${
+                        item.completed ? "line-through text-[#8D7366]" : "text-[#2C1F1A]"
+                      }`}
+                    >
+                      {item.title}
+                    </p>
                     <button
                       type="button"
                       onClick={() => deleteScheduleItem(item.id)}
                       aria-label={`Удалить ${item.title}`}
-                      className="p-1.5 text-[#8D7366] hover:text-rose-700"
+                      className="p-1.5 -mt-1 -mr-1 text-[#8D7366] hover:text-rose-700 shrink-0"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4" />
                     </button>
+                  </div>
+
+                  {/* Row 2: Category Meta + Start Video Pill cleanly separated */}
+                  <div className="pl-9 flex items-center justify-between gap-2">
+                    <span className="text-xs text-[#8D7366] truncate">
+                      {item.category} · {item.durationMin} мин
+                    </span>
+                    {item.workoutId && (
+                      <button
+                        type="button"
+                        onClick={() => openWorkoutPlayer(item.workoutId!)}
+                        className="px-3.5 py-1.5 rounded-full bg-[#E7B6B3]/45 hover:bg-[#E7B6B3] text-[#2C1F1A] text-xs font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap"
+                      >
+                        <Play className="w-3 h-3 fill-current" />
+                        <span>Старт</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -720,7 +848,7 @@ export default function StudioPage() {
               />
               <button
                 type="submit"
-                className="px-5 py-2.5 rounded-full bg-[#2C1F1A] hover:bg-[#4B362F] text-[#FAF7F5] text-xs font-semibold shrink-0"
+                className="px-5 py-2.5 rounded-full bg-[#2C1F1A] hover:bg-[#4B362F] text-[#FAF7F5] text-xs font-semibold shrink-0 whitespace-nowrap"
               >
                 + В расписание
               </button>
@@ -728,15 +856,15 @@ export default function StudioPage() {
           </div>
 
           {/* Wearable Integration */}
-          <div className="lg:col-span-5 rounded-3xl bg-[#2C1F1A] text-[#FAF7F5] p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
+          <div className="lg:col-span-5 rounded-3xl bg-[#2C1F1A] text-[#FAF7F5] p-5 sm:p-6 space-y-4 overflow-hidden">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
                 <p className="text-xs uppercase tracking-widest text-[#E7B6B3] flex items-center gap-1.5">
-                  <Watch className="w-3.5 h-3.5" /> НОСИМЫЕ УСТРОЙСТВА
+                  <Watch className="w-3.5 h-3.5 shrink-0" /> НОСИМЫЕ УСТРОЙСТВА
                 </p>
                 <h2 className="font-display text-xl mt-0.5">Синхронизация датчиков</h2>
               </div>
-              <span className="text-xs text-[#DBC4BB]/80 tabular-nums">
+              <span className="px-2.5 py-1 rounded-full bg-white/8 text-[11px] font-semibold text-[#E7B6B3] tabular-nums whitespace-nowrap shrink-0">
                 HRV {user.hrvMs} мс
               </span>
             </div>
@@ -763,12 +891,12 @@ export default function StudioPage() {
                         : "bg-[#211713] border-white/8 hover:border-white/20"
                     }`}
                   >
-                    <div>
-                      <p className="text-sm font-semibold">{w.name}</p>
-                      <p className="text-[11px] text-[#DBC4BB]/70">{w.metric}</p>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold truncate">{w.name}</p>
+                      <p className="text-[11px] text-[#DBC4BB]/70 truncate">{w.metric}</p>
                     </div>
                     <span
-                      className={`px-3 py-1 rounded-full text-[11px] font-semibold ${
+                      className={`px-3 py-1 rounded-full text-[11px] font-semibold shrink-0 whitespace-nowrap ${
                         on ? "bg-[#E7B6B3] text-[#2C1F1A]" : "bg-white/10 text-[#DBC4BB]"
                       }`}
                     >
@@ -781,16 +909,15 @@ export default function StudioPage() {
           </div>
         </section>
 
-        {/* HYDRATION, MACROS, MOOD & 7-DAY CHART */}
+        {/* HYDRATION, MOOD (Clean 2x2 Grid!), FOCUS & LEVEL 7-DAY CHART */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Hydration + Mood + Focus */}
-          <div className="lg:col-span-5 rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-6 space-y-5">
+          <div className="lg:col-span-5 rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-5 sm:p-6 space-y-5 overflow-hidden">
             <div>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="font-display text-lg text-[#2C1F1A] flex items-center gap-2">
-                  <Droplets className="w-4 h-4 text-[#8D7366]" /> Гидратация
+                  <Droplets className="w-4 h-4 text-[#8D7366] shrink-0" /> Гидратация
                 </h2>
-                <span className="text-xs font-semibold tabular-nums text-[#4B362F]">
+                <span className="text-xs font-semibold tabular-nums text-[#4B362F] whitespace-nowrap">
                   {waterMl} / {user.dailyWaterTargetMl} мл
                 </span>
               </div>
@@ -808,9 +935,9 @@ export default function StudioPage() {
                     await addWater(user.id, -250);
                     notify("Убрано 250 мл воды.", "info");
                   }}
-                  className="py-2 rounded-xl bg-[#F2ECE8] hover:bg-[#E7DCD5] text-xs font-medium text-[#4B362F] flex items-center justify-center gap-1"
+                  className="py-2.5 px-2 rounded-xl bg-[#F2ECE8] hover:bg-[#E7DCD5] text-xs font-medium text-[#4B362F] flex items-center justify-center gap-1 whitespace-nowrap"
                 >
-                  <Minus className="w-3.5 h-3.5" /> 250 мл
+                  <Minus className="w-3.5 h-3.5 shrink-0" /> 250 мл
                 </button>
                 <button
                   type="button"
@@ -819,9 +946,9 @@ export default function StudioPage() {
                     await addWater(user.id, 250);
                     notify("Добавлено +250 мл воды.");
                   }}
-                  className="py-2 rounded-xl bg-[#2C1F1A] hover:bg-[#4B362F] text-xs font-semibold text-[#FAF7F5] flex items-center justify-center gap-1"
+                  className="py-2.5 px-2 rounded-xl bg-[#2C1F1A] hover:bg-[#4B362F] text-xs font-semibold text-[#FAF7F5] flex items-center justify-center gap-1 whitespace-nowrap"
                 >
-                  <Plus className="w-3.5 h-3.5" /> 250 мл
+                  <Plus className="w-3.5 h-3.5 shrink-0" /> 250 мл
                 </button>
                 <button
                   type="button"
@@ -830,18 +957,19 @@ export default function StudioPage() {
                     await addWater(user.id, 500);
                     notify("Добавлено +500 мл (бутылка).");
                   }}
-                  className="py-2 rounded-xl bg-[#E7B6B3] hover:bg-[#F1CBC8] text-xs font-semibold text-[#2C1F1A] flex items-center justify-center gap-1"
+                  className="py-2.5 px-2 rounded-xl bg-[#E7B6B3] hover:bg-[#F1CBC8] text-xs font-semibold text-[#2C1F1A] flex items-center justify-center gap-1 whitespace-nowrap"
                 >
-                  <Plus className="w-3.5 h-3.5" /> 500 мл
+                  <Plus className="w-3.5 h-3.5 shrink-0" /> 500 мл
                 </button>
               </div>
             </div>
 
+            {/* Clean 2x2 Mood Grid: ZERO text bleed at 360px, 375px, 390px, 1024px! */}
             <div className="pt-4 border-t border-[#ECE2DC] space-y-3">
               <p className="text-xs font-semibold uppercase tracking-wider text-[#8D7366]">
                 Настроение дня
               </p>
-              <div className="grid grid-cols-4 gap-1.5">
+              <div className="grid grid-cols-2 gap-2">
                 {MOOD_OPTIONS.map((m) => (
                   <button
                     key={m}
@@ -850,10 +978,10 @@ export default function StudioPage() {
                       await upsertTodayCheckin(user.id, { mood: m });
                       notify(`Настроение отмечено: ${m}.`);
                     }}
-                    className={`py-2 rounded-xl text-[11px] font-medium transition-colors ${
+                    className={`py-2.5 px-3 rounded-2xl text-xs font-medium transition-colors text-center ${
                       mood === m
-                        ? "bg-[#2C1F1A] text-[#E7B6B3] font-semibold"
-                        : "bg-[#F2ECE8] text-[#4B362F]"
+                        ? "bg-[#2C1F1A] text-[#E7B6B3] font-semibold shadow-xs"
+                        : "bg-[#F2ECE8] hover:bg-[#E7DCD5] text-[#4B362F]"
                     }`}
                   >
                     {m}
@@ -864,7 +992,7 @@ export default function StudioPage() {
               <p className="text-xs font-semibold uppercase tracking-wider text-[#8D7366] pt-2">
                 Фокус сегодня
               </p>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {ALL_FOCUS_TAGS.map((tag) => {
                   const on = activeFocus.includes(tag);
                   return (
@@ -875,7 +1003,7 @@ export default function StudioPage() {
                         const next = await toggleFocusTag(user.id, tag);
                         notify(`Фокус дня: ${next.join(", ")}.`);
                       }}
-                      className={`px-3 py-1.5 rounded-full text-xs border transition-colors ${
+                      className={`px-3.5 py-1.5 rounded-full text-xs border transition-colors ${
                         on
                           ? "bg-[#2C1F1A] text-[#E7B6B3] border-[#2C1F1A]"
                           : "bg-white text-[#4B362F] border-[#DBC4BB]"
@@ -889,31 +1017,28 @@ export default function StudioPage() {
             </div>
           </div>
 
-          {/* 7-Day Chart + Nutrition Summary + Passport link */}
+          {/* 7-Day Chart (100% Level Fixed-Height Tracks!) + Summary Cards */}
           <div className="lg:col-span-7 space-y-6">
-            <div className="rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-6">
-              <div className="flex items-center justify-between mb-5">
-                <div>
+            <div className="rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-5 sm:p-6 overflow-hidden">
+              <div className="flex items-start justify-between gap-3 mb-5">
+                <div className="min-w-0">
                   <p className="text-xs font-semibold uppercase tracking-widest text-[#8D7366]">
                     ПОСЛЕДНИЕ 7 ДНЕЙ
                   </p>
-                  <h2 className="font-display text-xl text-[#2C1F1A]">Активные минуты</h2>
+                  <h2 className="font-display text-xl text-[#2C1F1A] mt-0.5">Активные минуты</h2>
                 </div>
-                <span className="text-xs font-semibold px-3 py-1 rounded-full bg-[#EDE4DD] text-[#4B362F] tabular-nums">
+                <span className="text-xs font-semibold px-3 py-1 rounded-full bg-[#EDE4DD] text-[#4B362F] tabular-nums whitespace-nowrap shrink-0">
                   {weeklyBars.reduce((s, b) => s + b.minutes, 0)} мин
                 </span>
               </div>
 
-              <div className="grid grid-cols-7 gap-2 sm:gap-4 items-end h-36 pt-2">
+              <div className="grid grid-cols-7 gap-2 sm:gap-4">
                 {weeklyBars.map((bar) => (
-                  <div
-                    key={bar.dateStr}
-                    className="flex flex-col items-center h-full justify-end gap-1.5"
-                  >
-                    <span className="text-[10px] font-medium text-[#8D7366] tabular-nums">
-                      {bar.minutes > 0 ? `${bar.minutes}м` : ""}
+                  <div key={bar.dateStr} className="flex flex-col items-center gap-2">
+                    <span className="h-4 leading-4 text-[10px] font-medium text-[#8D7366] tabular-nums whitespace-nowrap">
+                      {bar.minutes > 0 ? `${bar.minutes}м` : "\u00A0"}
                     </span>
-                    <div className="w-full max-w-[36px] flex-1 flex items-end bg-[#EFE7E1] rounded-2xl overflow-hidden p-1">
+                    <div className="w-full max-w-[36px] h-24 flex items-end bg-[#EFE7E1] rounded-2xl overflow-hidden p-1">
                       <motion.div
                         initial={{ height: 0 }}
                         animate={{
@@ -942,11 +1067,11 @@ export default function StudioPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-5 flex flex-col justify-between gap-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-[#8D7366] flex items-center gap-1.5">
-                    <Salad className="w-4 h-4" /> Питание сегодня
+                    <Salad className="w-4 h-4 shrink-0" /> Питание сегодня
                   </span>
-                  <span className="text-xs font-semibold tabular-nums text-[#2C1F1A]">
+                  <span className="text-xs font-semibold tabular-nums text-[#2C1F1A] whitespace-nowrap">
                     {todayMacros.protein} г белка
                   </span>
                 </div>
@@ -966,11 +1091,11 @@ export default function StudioPage() {
               </div>
 
               <div className="rounded-3xl bg-[#2C1F1A] text-[#FAF7F5] p-5 flex flex-col justify-between gap-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-xs text-[#E7B6B3] flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4" /> Паспорт здоровья
+                    <Sparkles className="w-4 h-4 shrink-0" /> Паспорт здоровья
                   </span>
-                  <span className="text-[11px] text-[#DBC4BB]">
+                  <span className="text-[11px] text-[#DBC4BB] whitespace-nowrap">
                     {postureScans[0] ? `Осанка ${postureScans[0].overallScore}%` : "Готов"}
                   </span>
                 </div>
@@ -989,30 +1114,35 @@ export default function StudioPage() {
           </div>
         </section>
 
-        {/* Recent Workouts */}
+        {/* Recent Workouts (Full-Width Titles & Quotes, Zero Cutoffs!) */}
         {workoutLogs.length > 0 && (
-          <section className="rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-6 space-y-4">
+          <section className="rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-5 sm:p-6 space-y-4">
             <h2 className="font-display text-xl text-[#2C1F1A] flex items-center gap-2">
               <CheckCircle2 className="w-5 h-5 text-[#8D7366]" /> Недавние тренировки
             </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
               {workoutLogs.slice(0, 6).map((log) => (
                 <div
                   key={log.id}
-                  className="rounded-2xl bg-white border border-[#ECE2DC] p-4 flex items-start justify-between gap-3"
+                  className="rounded-2xl bg-white border border-[#ECE2DC] p-4 space-y-2"
                 >
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-[#2C1F1A] truncate">{log.title}</p>
-                    <p className="text-xs text-[#8D7366] mt-0.5 tabular-nums">
-                      {log.durationMin} мин · {log.caloriesBurned} ккал · {log.mood}
-                    </p>
-                    {log.notes && (
-                      <p className="text-xs text-[#4B362F]/80 mt-1 italic line-clamp-2">
-                        &laquo;{log.notes}&raquo;
-                      </p>
-                    )}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#EFE7E1] text-[10px] font-semibold text-[#4B362F]">
+                      {log.category}
+                    </span>
+                    <span className="text-[11px] text-[#8D7366] tabular-nums whitespace-nowrap">
+                      {log.date}
+                    </span>
                   </div>
-                  <span className="text-[10px] text-[#8D7366] tabular-nums shrink-0">{log.date}</span>
+                  <p className="text-sm font-semibold text-[#2C1F1A] leading-snug">{log.title}</p>
+                  <p className="text-xs text-[#8D7366] tabular-nums">
+                    {log.durationMin} мин · {log.caloriesBurned} ккал · {log.mood}
+                  </p>
+                  {log.notes && (
+                    <p className="text-xs text-[#4B362F]/85 italic leading-relaxed">
+                      &laquo;{log.notes}&raquo;
+                    </p>
+                  )}
                 </div>
               ))}
             </div>

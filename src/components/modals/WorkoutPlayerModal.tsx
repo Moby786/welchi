@@ -15,6 +15,9 @@ import {
   Clock,
   Sparkles,
   Wind,
+  Maximize2,
+  Mic,
+  Video,
 } from "lucide-react";
 import { logCompletedWorkout } from "@/lib/db";
 import type { Workout, WorkoutLog } from "@/lib/db/types";
@@ -40,7 +43,20 @@ function playSpaChime(enabled: boolean, freq = 528) {
     osc.start();
     osc.stop(ctx.currentTime + 0.92);
   } catch {
-    // Ignore autoplay blocks
+    // Ignore browser audio restrictions
+  }
+}
+
+function speakStepCue(enabled: boolean, text: string) {
+  if (!enabled || typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "ru-RU";
+    u.rate = 0.98;
+    window.speechSynthesis.speak(u);
+  } catch {
+    // Ignore synthesis restrictions
   }
 }
 
@@ -57,37 +73,74 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
   const [stepIndex, setStepIndex] = useState(0);
   const [remainingSec, setRemainingSec] = useState(workout.steps[0]?.durationSec ?? 60);
   const [isPlaying, setIsPlaying] = useState(true);
-  const [speedMultiplier, setSpeedMultiplier] = useState<1 | 10>(1);
+  const [videoSpeed, setVideoSpeed] = useState<0.75 | 1 | 1.25>(1);
+  const [timerFast, setTimerFast] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
+  const [voiceGuideOn, setVoiceGuideOn] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [showCompleteView, setShowCompleteView] = useState(false);
   const [mood, setMood] = useState<WorkoutLog["mood"]>("Энергия");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+
   const soundRef = useRef(soundOn);
+  const voiceRef = useRef(voiceGuideOn);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
     soundRef.current = soundOn;
   }, [soundOn]);
+
+  useEffect(() => {
+    voiceRef.current = voiceGuideOn;
+  }, [voiceGuideOn]);
+
+  // Synchronize HTML5 instructor video playback and playbackRate with player state
+  useEffect(() => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    vid.playbackRate = videoSpeed;
+    if (isPlaying && !showCompleteView) {
+      vid.play().catch(() => {});
+    } else {
+      vid.pause();
+    }
+  }, [isPlaying, videoSpeed, showCompleteView]);
+
+  // Cleanup any active voice cues on close
+  useEffect(() => {
+    return () => {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch {
+          // Ignore
+        }
+      }
+    };
+  }, []);
 
   const currentStep = workout.steps[stepIndex];
 
   const advanceStep = useCallback(() => {
     if (stepIndex + 1 < workout.steps.length) {
       const nextIdx = stepIndex + 1;
+      const nextStep = workout.steps[nextIdx];
       setStepIndex(nextIdx);
-      setRemainingSec(workout.steps[nextIdx].durationSec);
+      setRemainingSec(nextStep.durationSec);
       playSpaChime(soundRef.current, 528);
+      speakStepCue(voiceRef.current, `${nextStep.name}. ${nextStep.cue}`);
     } else {
       setIsPlaying(false);
       setShowCompleteView(true);
       playSpaChime(soundRef.current, 660);
+      speakStepCue(voiceRef.current, "Практика завершена. Прекрасная работа.");
     }
   }, [workout, stepIndex]);
 
   useEffect(() => {
     if (!isPlaying || showCompleteView) return;
-    const tickMs = speedMultiplier === 10 ? 100 : 1000;
+    const tickMs = timerFast ? 100 : 1000;
     const id = setInterval(() => {
       setElapsedSec((prev) => prev + 1);
       setRemainingSec((prev) => {
@@ -99,9 +152,8 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
       });
     }, tickMs);
     return () => clearInterval(id);
-  }, [isPlaying, showCompleteView, speedMultiplier, advanceStep]);
+  }, [isPlaying, showCompleteView, timerFast, advanceStep]);
 
-  // Exact aligned duration and kcal used in summary, toast, and DB persistence
   const effectiveDurationMin = Math.max(
     Math.min(workout.durationMin, Math.ceil(elapsedSec / 60)),
     Math.round(workout.durationMin * 0.5)
@@ -137,9 +189,28 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
     }
   }
 
+  function handleFullscreen() {
+    const vid = videoRef.current;
+    if (!vid) return;
+    if (vid.requestFullscreen) {
+      vid.requestFullscreen().catch(() => {});
+    }
+  }
+
+  function toggleVoiceCoach() {
+    const next = !voiceGuideOn;
+    setVoiceGuideOn(next);
+    if (next && currentStep) {
+      speakStepCue(true, `${currentStep.name}. ${currentStep.cue} ${currentStep.breathCue}`);
+      notify("Голосовое сопровождение инструктора включено.", "info");
+    } else if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+  }
+
   const totalStepSec = currentStep?.durationSec ?? 1;
   const stepPct = Math.max(0, Math.min(100, ((totalStepSec - remainingSec) / totalStepSec) * 100));
-  const ringRadius = 74;
+  const ringRadius = 56;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const strokeDashoffset = ringCircumference * (1 - stepPct / 100);
 
@@ -149,63 +220,117 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 16, scale: 0.97 }}
       transition={{ type: "spring", stiffness: 300, damping: 28 }}
-      className="relative w-full max-w-2xl max-h-[94vh] overflow-y-auto rounded-[2rem] bg-[#1D1512] text-[#FAF7F5] border border-[#DBC4BB]/20 shadow-2xl overflow-hidden"
+      className="relative w-full max-w-3xl max-h-[94vh] overflow-y-auto rounded-[2rem] bg-[#1D1512] text-[#FAF7F5] border border-[#DBC4BB]/20 shadow-2xl overflow-hidden"
     >
-      <div className="relative h-36 sm:h-44 overflow-hidden">
-        <img
-          src={workout.coverImage}
-          alt={workout.title}
-          className="w-full h-full object-cover opacity-55"
+      {/* REAL 16:9 HD INSTRUCTOR VIDEO VIEWPORT */}
+      <div className="relative aspect-video bg-black overflow-hidden">
+        <video
+          ref={videoRef}
+          src={workout.videoUrl || "/videos/morning-sculpt.mp4"}
+          poster={workout.coverImage}
+          autoPlay
+          loop
+          muted
+          playsInline
+          preload="auto"
+          className="w-full h-full object-cover"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#1D1512] via-[#1D1512]/55 to-transparent" />
-        <div className="absolute top-4 left-4 right-4 flex items-center justify-between gap-2">
-          <span className="px-3 py-1 rounded-full bg-[#2C1F1A]/85 border border-[#DBC4BB]/25 text-[11px] uppercase tracking-wider text-[#E7B6B3] truncate max-w-[55%]">
-            {workout.category} · {workout.coachName}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#16100D]/60 via-transparent to-transparent" />
+
+        {/* Top Bar Over Video */}
+        <div className="absolute top-3 left-3 right-3 sm:top-4 sm:left-4 sm:right-4 flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#16100D]/80 backdrop-blur-md border border-[#E7B6B3]/35 text-[11px] font-medium text-[#E7B6B3] truncate max-w-[54%] sm:max-w-[65%]">
+            <Video className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">{workout.coachName} · HD</span>
           </span>
-          <div className="flex items-center gap-1.5 sm:gap-2">
+
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={() => setSpeedMultiplier((prev) => (prev === 1 ? 10 : 1))}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
-                speedMultiplier === 10
+              onClick={toggleVoiceCoach}
+              title="Голосовые подсказки инструктора"
+              aria-label="Голосовые подсказки инструктора"
+              className={`h-8 px-2.5 rounded-full text-[11px] font-medium border inline-flex items-center gap-1 transition-colors ${
+                voiceGuideOn
                   ? "bg-[#E7B6B3] text-[#2C1F1A] border-[#E7B6B3]"
-                  : "bg-[#2C1F1A]/85 text-[#DBC4BB] border-white/15 hover:border-[#E7B6B3]"
+                  : "bg-[#16100D]/80 text-[#DBC4BB] border-white/15 hover:border-[#E7B6B3]"
               }`}
             >
-              {speedMultiplier === 10 ? "10x Быстро" : "1x Таймер"}
+              <Mic className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{voiceGuideOn ? "Голос вкл" : "Голос"}</span>
             </button>
             <button
               type="button"
               onClick={() => setSoundOn((s) => !s)}
-              aria-label={soundOn ? "Выключить звук" : "Включить звук"}
-              className="w-9 h-9 rounded-full bg-[#2C1F1A]/85 border border-white/15 flex items-center justify-center text-[#DBC4BB] hover:text-white"
+              aria-label={soundOn ? "Выключить гонг" : "Включить гонг"}
+              className="w-8 h-8 rounded-full bg-[#16100D]/80 border border-white/15 flex items-center justify-center text-[#DBC4BB] hover:text-white"
             >
-              {soundOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+              {soundOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={handleFullscreen}
+              aria-label="Видео на весь экран"
+              className="w-8 h-8 rounded-full bg-[#16100D]/80 border border-white/15 flex items-center justify-center text-[#DBC4BB] hover:text-white"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
               onClick={closeWorkoutPlayer}
               aria-label="Закрыть плеер"
-              className="w-9 h-9 rounded-full bg-[#2C1F1A]/85 border border-white/15 flex items-center justify-center text-[#DBC4BB] hover:text-white"
+              className="w-8 h-8 rounded-full bg-[#16100D]/80 border border-white/15 flex items-center justify-center text-[#DBC4BB] hover:text-white"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
         </div>
-        <div className="absolute bottom-3 left-5 right-5">
-          <h2 className="font-display text-2xl sm:text-3xl font-light text-[#FAF7F5]">
+      </div>
+
+      {/* Dedicated Title & Playback Speed Bar cleanly below the video */}
+      <div className="px-4 sm:px-6 py-3 bg-[#241A16] border-b border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="min-w-0">
+          <h2 className="font-display text-lg sm:text-xl font-light text-[#FAF7F5] leading-snug">
             {workout.title}
           </h2>
-          <p className="text-xs sm:text-sm text-[#DBC4BB]/80 mt-0.5">
-            {workout.durationMin} мин · {workout.calories} ккал · Инвентарь: {workout.equipment}
+          <p className="text-[11px] sm:text-xs text-[#DBC4BB]/80">
+            {workout.durationMin} мин · {workout.calories} ккал · {workout.equipment}
           </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          {([0.75, 1, 1.25] as const).map((rate) => (
+            <button
+              key={rate}
+              type="button"
+              onClick={() => setVideoSpeed(rate)}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                videoSpeed === rate
+                  ? "bg-[#E7B6B3] text-[#2C1F1A] border-[#E7B6B3]"
+                  : "bg-[#16100D]/75 text-[#DBC4BB] border-white/15 hover:border-[#E7B6B3]/40"
+              }`}
+            >
+              {rate}x
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => setTimerFast((f) => !f)}
+            className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+              timerFast
+                ? "bg-[#E7B6B3] text-[#2C1F1A] border-[#E7B6B3]"
+                : "bg-[#16100D]/75 text-[#DBC4BB] border-white/15 hover:border-[#E7B6B3]/40"
+            }`}
+          >
+            {timerFast ? "10x Демо" : "Таймер 1x"}
+          </button>
         </div>
       </div>
 
-      <div className="p-5 sm:p-7">
+      {/* BODY: STEP PROGRESS, COUNTDOWN & FORM CUES */}
+      <div className="p-4 sm:p-6">
         {!showCompleteView && currentStep ? (
           <>
-            <div className="flex gap-1.5 mb-6">
+            <div className="flex gap-1.5 mb-5">
               {workout.steps.map((st, i) => (
                 <button
                   key={st.id}
@@ -213,8 +338,9 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
                   onClick={() => {
                     setStepIndex(i);
                     setRemainingSec(st.durationSec);
+                    speakStepCue(voiceRef.current, `${st.name}. ${st.cue}`);
                   }}
-                  aria-label={`Перейти к шагу ${i + 1}: ${st.name}`}
+                  aria-label={`Шаг ${i + 1}: ${st.name}`}
                   className="flex-1 h-1.5 rounded-full overflow-hidden bg-white/10"
                 >
                   <div
@@ -231,71 +357,64 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
               ))}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-6 items-center">
-              <div className="sm:col-span-5 flex flex-col items-center justify-center">
-                <div className="relative w-44 h-44 flex items-center justify-center">
-                  <svg className="w-full h-full -rotate-90" viewBox="0 0 180 180">
-                    <circle
-                      cx="90"
-                      cy="90"
-                      r={ringRadius}
-                      fill="none"
-                      stroke="rgba(219, 196, 187, 0.14)"
-                      strokeWidth="8"
-                    />
-                    <circle
-                      cx="90"
-                      cy="90"
-                      r={ringRadius}
-                      fill="none"
-                      stroke="#E7B6B3"
-                      strokeWidth="8"
-                      strokeLinecap="round"
-                      strokeDasharray={ringCircumference}
-                      strokeDashoffset={strokeDashoffset}
-                      className="transition-all duration-300"
-                    />
-                  </svg>
-                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                    <span className="text-[11px] uppercase tracking-widest text-[#DBC4BB]/70">
-                      Шаг {stepIndex + 1} / {workout.steps.length}
-                    </span>
-                    <span className="font-display text-4xl font-light tabular-nums text-[#FAF7F5] mt-1">
-                      {formatMMSS(remainingSec)}
-                    </span>
-                    <span className="text-[11px] text-[#E7B6B3] mt-1">
-                      {isPlaying ? "В движении" : "Пауза"}
-                    </span>
-                  </div>
+            <div className="flex flex-col sm:flex-row gap-5 items-center">
+              <div className="relative w-32 h-32 shrink-0 flex items-center justify-center">
+                <svg className="w-full h-full -rotate-90" viewBox="0 0 132 132">
+                  <circle
+                    cx="66"
+                    cy="66"
+                    r={ringRadius}
+                    fill="none"
+                    stroke="rgba(219, 196, 187, 0.14)"
+                    strokeWidth="7"
+                  />
+                  <circle
+                    cx="66"
+                    cy="66"
+                    r={ringRadius}
+                    fill="none"
+                    stroke="#E7B6B3"
+                    strokeWidth="7"
+                    strokeLinecap="round"
+                    strokeDasharray={ringCircumference}
+                    strokeDashoffset={strokeDashoffset}
+                    className="transition-all duration-300"
+                  />
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <span className="text-[10px] uppercase tracking-wider text-[#DBC4BB]/70">
+                    Шаг {stepIndex + 1}/{workout.steps.length}
+                  </span>
+                  <span className="font-display text-2xl font-light tabular-nums text-[#FAF7F5] mt-0.5">
+                    {formatMMSS(remainingSec)}
+                  </span>
+                  <span className="text-[10px] text-[#E7B6B3]">
+                    {isPlaying ? "Идёт" : "Пауза"}
+                  </span>
                 </div>
               </div>
 
-              <div className="sm:col-span-7 space-y-4">
+              <div className="flex-1 min-w-0 space-y-3 text-center sm:text-left">
                 <div>
-                  <span className="inline-block px-2.5 py-1 rounded-full bg-[#4B362F]/70 text-[11px] text-[#E7B6B3] tracking-wide mb-2">
+                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#4B362F]/75 text-[11px] text-[#E7B6B3] mb-1.5">
                     {currentStep.targetArea}
                   </span>
-                  <h3 className="font-display text-xl sm:text-2xl text-[#FAF7F5]">
+                  <h3 className="font-display text-lg sm:text-xl text-[#FAF7F5]">
                     {currentStep.name}
                   </h3>
-                  <p className="text-sm text-[#DBC4BB]/90 leading-relaxed mt-2">{currentStep.cue}</p>
+                  <p className="text-xs sm:text-sm text-[#DBC4BB]/90 leading-relaxed mt-1">
+                    {currentStep.cue}
+                  </p>
                 </div>
 
-                <div className="rounded-2xl bg-[#2C1F1A] border border-[#DBC4BB]/15 p-3.5 flex items-start gap-3">
+                <div className="rounded-2xl bg-[#2C1F1A] border border-[#DBC4BB]/15 px-3.5 py-2.5 flex items-start gap-2.5 text-left">
                   <Wind className="w-4 h-4 text-[#E7B6B3] shrink-0 mt-0.5" />
-                  <div>
-                    <p className="text-[11px] uppercase tracking-wider text-[#DBC4BB]/70">
-                      Ритм дыхания
-                    </p>
-                    <p className="text-xs sm:text-sm text-[#FAF7F5] mt-0.5">
-                      {currentStep.breathCue}
-                    </p>
-                  </div>
+                  <p className="text-xs text-[#FAF7F5] leading-snug">{currentStep.breathCue}</p>
                 </div>
               </div>
             </div>
 
-            <div className="mt-7 pt-5 border-t border-white/10 flex flex-wrap items-center justify-between gap-4">
+            <div className="mt-6 pt-4 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <button
                   type="button"
@@ -305,8 +424,8 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
                     setStepIndex(prevIdx);
                     setRemainingSec(workout.steps[prevIdx].durationSec);
                   }}
-                  aria-label="Предыдущее упражнение"
-                  className="w-11 h-11 rounded-full bg-[#2C1F1A] border border-white/15 flex items-center justify-center text-[#FAF7F5] hover:border-[#E7B6B3] disabled:opacity-35"
+                  aria-label="Предыдущий шаг"
+                  className="w-10 h-10 rounded-full bg-[#2C1F1A] border border-white/15 flex items-center justify-center text-[#FAF7F5] disabled:opacity-35"
                 >
                   <SkipBack className="w-4 h-4" />
                 </button>
@@ -314,7 +433,7 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
                 <button
                   type="button"
                   onClick={() => setIsPlaying((p) => !p)}
-                  className="h-12 px-7 rounded-full bg-[#E7B6B3] hover:bg-[#F1CBC8] text-[#2C1F1A] font-semibold text-sm flex items-center gap-2 shadow-lg shadow-[#E7B6B3]/20"
+                  className="h-11 px-6 rounded-full bg-[#E7B6B3] hover:bg-[#F1CBC8] text-[#2C1F1A] font-semibold text-sm flex items-center gap-2 shadow-lg"
                 >
                   {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
                   <span>{isPlaying ? "Пауза" : "Продолжить"}</span>
@@ -323,8 +442,8 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
                 <button
                   type="button"
                   onClick={advanceStep}
-                  aria-label="Следующее упражнение"
-                  className="w-11 h-11 rounded-full bg-[#2C1F1A] border border-white/15 flex items-center justify-center text-[#FAF7F5] hover:border-[#E7B6B3]"
+                  aria-label="Следующий шаг"
+                  className="w-10 h-10 rounded-full bg-[#2C1F1A] border border-white/15 flex items-center justify-center text-[#FAF7F5]"
                 >
                   <SkipForward className="w-4 h-4" />
                 </button>
@@ -337,7 +456,7 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
                   setShowCompleteView(true);
                   playSpaChime(soundOn, 660);
                 }}
-                className="px-4 py-2.5 rounded-full bg-[#4B362F] hover:bg-[#5E453D] text-xs sm:text-sm font-medium text-[#FAF7F5] flex items-center gap-2"
+                className="w-full sm:w-auto justify-center px-5 py-2.5 rounded-full bg-[#4B362F] hover:bg-[#5E453D] text-xs sm:text-sm font-medium text-[#FAF7F5] flex items-center gap-2"
               >
                 <CheckCircle2 className="w-4 h-4 text-[#E7B6B3]" />
                 <span>Завершить и записать</span>
@@ -345,32 +464,32 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
             </div>
           </>
         ) : (
-          <div className="space-y-6">
+          <div className="space-y-5">
             <div className="text-center">
-              <div className="w-14 h-14 mx-auto rounded-full bg-[#E7B6B3]/20 border border-[#E7B6B3]/40 flex items-center justify-center mb-3">
-                <Sparkles className="w-7 h-7 text-[#E7B6B3]" />
+              <div className="w-12 h-12 mx-auto rounded-full bg-[#E7B6B3]/20 border border-[#E7B6B3]/40 flex items-center justify-center mb-2">
+                <Sparkles className="w-6 h-6 text-[#E7B6B3]" />
               </div>
-              <h3 className="font-display text-2xl sm:text-3xl font-light text-[#FAF7F5]">
+              <h3 className="font-display text-2xl font-light text-[#FAF7F5]">
                 Практика завершена
               </h3>
-              <p className="text-sm text-[#DBC4BB]/85 mt-1">
-                Прекрасная работа. Сохраните сессию, чтобы обновить Индекс благополучия и серию.
+              <p className="text-xs sm:text-sm text-[#DBC4BB]/85 mt-1">
+                Сохраните сессию, чтобы обновить Индекс благополучия и серию.
               </p>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-2xl bg-[#2C1F1A] p-4 border border-white/10 flex items-center gap-3">
-                <Clock className="w-5 h-5 text-[#E7B6B3]" />
+              <div className="rounded-2xl bg-[#2C1F1A] p-3.5 border border-white/10 flex items-center gap-3">
+                <Clock className="w-5 h-5 text-[#E7B6B3] shrink-0" />
                 <div>
-                  <p className="text-xs text-[#DBC4BB]/70">Засчитано времени</p>
-                  <p className="text-lg font-semibold tabular-nums">{effectiveDurationMin} мин</p>
+                  <p className="text-[11px] text-[#DBC4BB]/70">Время</p>
+                  <p className="text-base font-semibold tabular-nums">{effectiveDurationMin} мин</p>
                 </div>
               </div>
-              <div className="rounded-2xl bg-[#2C1F1A] p-4 border border-white/10 flex items-center gap-3">
-                <Flame className="w-5 h-5 text-[#E7B6B3]" />
+              <div className="rounded-2xl bg-[#2C1F1A] p-3.5 border border-white/10 flex items-center gap-3">
+                <Flame className="w-5 h-5 text-[#E7B6B3] shrink-0" />
                 <div>
-                  <p className="text-xs text-[#DBC4BB]/70">Расход энергии</p>
-                  <p className="text-lg font-semibold tabular-nums">{effectiveCalories} ккал</p>
+                  <p className="text-[11px] text-[#DBC4BB]/70">Расход</p>
+                  <p className="text-base font-semibold tabular-nums">{effectiveCalories} ккал</p>
                 </div>
               </div>
             </div>
@@ -386,10 +505,10 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
                       key={m}
                       type="button"
                       onClick={() => setMood(m)}
-                      className={`py-2.5 px-3 rounded-xl text-xs font-medium border transition-all ${
+                      className={`py-2.5 px-2 rounded-xl text-xs font-medium border transition-all ${
                         mood === m
                           ? "bg-[#E7B6B3] text-[#2C1F1A] border-[#E7B6B3]"
-                          : "bg-[#2C1F1A] text-[#DBC4BB] border-white/10 hover:border-[#DBC4BB]/40"
+                          : "bg-[#2C1F1A] text-[#DBC4BB] border-white/10"
                       }`}
                     >
                       {m}
@@ -402,7 +521,7 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
             <div>
               <label
                 htmlFor="workout-notes"
-                className="block text-xs uppercase tracking-wider text-[#DBC4BB]/80 mb-2"
+                className="block text-xs uppercase tracking-wider text-[#DBC4BB]/80 mb-1.5"
               >
                 Заметка в дневник (по желанию)
               </label>
@@ -413,17 +532,17 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Появилась лёгкость в плечах и спине..."
-                className="w-full rounded-2xl bg-[#2C1F1A] border border-white/15 px-4 py-3 text-sm text-[#FAF7F5] placeholder:text-[#DBC4BB]/40 focus:outline-none focus:border-[#E7B6B3]"
+                className="w-full rounded-2xl bg-[#2C1F1A] border border-white/15 px-4 py-2.5 text-sm text-[#FAF7F5] placeholder:text-[#DBC4BB]/40 focus:outline-none focus:border-[#E7B6B3]"
               />
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-3">
+            <div className="flex flex-col sm:flex-row gap-2.5">
               <button
                 type="button"
                 onClick={() => setShowCompleteView(false)}
                 className="sm:w-auto px-5 py-3 rounded-full bg-white/10 hover:bg-white/15 text-sm text-[#DBC4BB]"
               >
-                Назад к плееру
+                Назад к видео
               </button>
               <button
                 type="button"
@@ -456,7 +575,7 @@ export function WorkoutPlayerModal() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[85] flex items-center justify-center p-3 sm:p-6 bg-[#140E0B]/90 backdrop-blur-lg"
+          className="fixed inset-0 z-[85] flex items-center justify-center p-2.5 sm:p-6 bg-[#140E0B]/92 backdrop-blur-lg"
         >
           <WorkoutPlayerContent key={workout.id} workout={workout} />
         </motion.div>

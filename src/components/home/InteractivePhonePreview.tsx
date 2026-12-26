@@ -188,13 +188,21 @@ export function InteractivePhonePreview() {
               </Link>
             </div>
 
-            <div className="relative rounded-2xl overflow-hidden h-36 border border-white/10">
-              <img
-                src="/images/program-pilates-sculpt.jpg"
-                alt="Утренний Скульпт пилатес"
+            <div className="relative rounded-2xl overflow-hidden h-36 border border-white/10 bg-[#120D0B]">
+              <video
+                src="/videos/morning-sculpt.mp4"
+                poster="/images/program-pilates-sculpt.jpg"
+                autoPlay
+                loop
+                muted
+                playsInline
+                preload="metadata"
                 className="w-full h-full object-cover"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#16100D]/90 via-[#16100D]/25 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#16100D]/90 via-[#16100D]/20 to-transparent" />
+              <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-[#16100D]/80 border border-white/10 text-[9px] font-semibold uppercase tracking-wider text-[#E7B6B3]">
+                HD Видео
+              </span>
               <div className="absolute bottom-2.5 left-2.5 right-2.5 rounded-xl bg-[#231915]/90 backdrop-blur-md border border-white/10 px-3 py-2 flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-[#FAF7F5] truncate">Утренний Скульпт</p>
