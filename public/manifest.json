@@ -1,0 +1,16 @@
+{
+  "name": "welchi Wellness Platform",
+  "short_name": "welchi",
+  "description": "Stretching, fitness, nutrition, and AI coaching in one personalized studio.",
+  "start_url": "/studio",
+  "display": "standalone",
+  "background_color": "#16100D",
+  "theme_color": "#2C1F1A",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
