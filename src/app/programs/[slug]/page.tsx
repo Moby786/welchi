@@ -17,6 +17,7 @@ import {
   ScanLine,
 } from "lucide-react";
 import { toggleEnrollProgram } from "@/lib/db";
+import { localizeProgram, localizeWorkout } from "@/lib/i18n/catalog";
 import { useWelchi } from "@/components/providers/WelchiProvider";
 
 export default function ProgramDetailPage() {
@@ -25,6 +26,7 @@ export default function ProgramDetailPage() {
 
   const {
     isReady,
+    lang,
     programs,
     workouts,
     enrollments,
@@ -35,22 +37,29 @@ export default function ProgramDetailPage() {
     notify,
   } = useWelchi();
 
+  const isEn = lang === "en";
   const [expandedWorkoutId, setExpandedWorkoutId] = useState<string | null>(null);
 
-  const program = useMemo(() => programs.find((p) => p.slug === slug) ?? null, [programs, slug]);
+  const rawProgram = useMemo(() => programs.find((p) => p.slug === slug) ?? null, [programs, slug]);
+  const program = useMemo(
+    () => (rawProgram ? localizeProgram(rawProgram, lang) : null),
+    [rawProgram, lang]
+  );
+
   const programWorkouts = useMemo(
     () =>
-      program
+      rawProgram
         ? workouts
-            .filter((w) => w.programId === program.id)
+            .filter((w) => w.programId === rawProgram.id)
             .sort((a, b) => a.dayNumber - b.dayNumber)
+            .map((w) => localizeWorkout(w, lang))
         : [],
-    [program, workouts]
+    [rawProgram, workouts, lang]
   );
 
   const enrollment = useMemo(
-    () => (program ? enrollments.find((e) => e.programId === program.id) ?? null : null),
-    [program, enrollments]
+    () => (rawProgram ? enrollments.find((e) => e.programId === rawProgram.id) ?? null : null),
+    [rawProgram, enrollments]
   );
 
   const completedIds = useMemo(
@@ -70,12 +79,14 @@ export default function ProgramDetailPage() {
     return (
       <div className="min-h-[70vh] bg-[#F2ECE8] flex items-center justify-center px-4">
         <div className="max-w-md w-full rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-8 text-center space-y-4">
-          <h1 className="font-display text-2xl text-[#2C1F1A]">Программа не найдена</h1>
+          <h1 className="font-display text-2xl text-[#2C1F1A]">
+            {isEn ? "Program not found" : "Программа не найдена"}
+          </h1>
           <Link
             href="/programs"
             className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#2C1F1A] text-[#FAF7F5] text-sm font-medium"
           >
-            <ArrowLeft className="w-4 h-4" /> Все программы
+            <ArrowLeft className="w-4 h-4" /> {isEn ? "All Programs" : "Все программы"}
           </Link>
         </div>
       </div>
@@ -93,8 +104,12 @@ export default function ProgramDetailPage() {
     const status = await toggleEnrollProgram(user.id, program.id);
     notify(
       status === "enrolled"
-        ? `Вы записаны на «${program.title}».`
-        : `Вы отписались от «${program.title}».`,
+        ? isEn
+          ? `Enrolled in "${program.title}".`
+          : `Вы записаны на «${program.title}».`
+        : isEn
+          ? `Removed "${program.title}" from your plan.`
+          : `Вы отписались от «${program.title}».`,
       status === "enrolled" ? "success" : "info"
     );
   }
@@ -120,16 +135,16 @@ export default function ProgramDetailPage() {
             href="/programs"
             className="inline-flex items-center gap-2 text-xs uppercase tracking-widest text-[#DBC4BB] hover:text-[#E7B6B3] mb-6"
           >
-            <ArrowLeft className="w-3.5 h-3.5" /> Все программы
+            <ArrowLeft className="w-3.5 h-3.5" /> {isEn ? "All Programs" : "Все программы"}
           </Link>
 
           <div className="space-y-4 max-w-3xl">
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-3 py-1 rounded-full bg-[#E7B6B3]/20 border border-[#E7B6B3]/35 text-xs text-[#E7B6B3]">
-                {program.category}
+                {program.displayCategory}
               </span>
               <span className="px-3 py-1 rounded-full bg-white/10 text-xs">
-                {program.durationDays} дней · {program.level}
+                {program.durationDays} {isEn ? "days" : "дней"} · {program.displayLevel}
               </span>
               <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/10 text-xs text-[#E7B6B3]">
                 <Star className="w-3.5 h-3.5 fill-[#E7B6B3]" /> {program.rating}
@@ -141,8 +156,8 @@ export default function ProgramDetailPage() {
               {program.description}
             </p>
             <p className="text-xs text-[#DBC4BB]/75">
-              Тренер: <strong className="text-[#FAF7F5]">{program.coachName}</strong> ·{" "}
-              {program.coachRole}
+              {isEn ? "Coach:" : "Тренер:"}{" "}
+              <strong className="text-[#FAF7F5]">{program.coachName}</strong> · {program.coachRole}
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -153,7 +168,9 @@ export default function ProgramDetailPage() {
                   className="px-7 py-3.5 rounded-full bg-[#E7B6B3] hover:bg-[#F1CBC8] text-[#2C1F1A] font-semibold text-sm inline-flex items-center gap-2"
                 >
                   <Play className="w-4 h-4 fill-[#2C1F1A]" />
-                  <span>Запустить: {nextWorkout.title}</span>
+                  <span>
+                    {isEn ? `Start: ${nextWorkout.title}` : `Запустить: ${nextWorkout.title}`}
+                  </span>
                 </button>
               )}
 
@@ -167,7 +184,15 @@ export default function ProgramDetailPage() {
                 }`}
               >
                 {enrollment ? <Check className="w-4 h-4 text-[#E7B6B3]" /> : <Plus className="w-4 h-4" />}
-                <span>{enrollment ? "В моём плане" : "Записаться"}</span>
+                <span>
+                  {enrollment
+                    ? isEn
+                      ? "In My Plan"
+                      : "В моём плане"
+                    : isEn
+                      ? "Enroll"
+                      : "Записаться"}
+                </span>
               </button>
 
               <button
@@ -176,7 +201,7 @@ export default function ProgramDetailPage() {
                 className="px-5 py-3.5 rounded-full bg-white/10 hover:bg-white/18 text-xs sm:text-sm font-medium inline-flex items-center gap-2"
               >
                 <ScanLine className="w-4 h-4 text-[#E7B6B3]" />
-                <span>Проверить осанку 3D</span>
+                <span>{isEn ? "Check Posture 3D" : "Проверить осанку 3D"}</span>
               </button>
             </div>
           </div>
@@ -185,7 +210,9 @@ export default function ProgramDetailPage() {
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 grid grid-cols-1 lg:grid-cols-12 gap-8">
         <div className="lg:col-span-8 space-y-4">
-          <h2 className="font-display text-2xl text-[#2C1F1A]">Занятия программы</h2>
+          <h2 className="font-display text-2xl text-[#2C1F1A]">
+            {isEn ? "Program Sessions" : "Занятия программы"}
+          </h2>
 
           {programWorkouts.map((wk) => {
             const done = completedIds.has(wk.id);
@@ -209,12 +236,16 @@ export default function ProgramDetailPage() {
                       <p className="text-xs sm:text-sm text-[#8D7366] mt-0.5">{wk.subtitle}</p>
                       <div className="flex flex-wrap items-center gap-3 text-xs text-[#4B362F] mt-2">
                         <span className="inline-flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5 text-[#8D7366]" /> {wk.durationMin} мин
+                          <Clock className="w-3.5 h-3.5 text-[#8D7366]" /> {wk.durationMin}{" "}
+                          {isEn ? "min" : "мин"}
                         </span>
                         <span className="inline-flex items-center gap-1">
-                          <Flame className="w-3.5 h-3.5 text-[#8D7366]" /> {wk.calories} ккал
+                          <Flame className="w-3.5 h-3.5 text-[#8D7366]" /> {wk.calories}{" "}
+                          {isEn ? "kcal" : "ккал"}
                         </span>
-                        <span>· {wk.steps.length} шагов</span>
+                        <span>
+                          · {wk.steps.length} {isEn ? "steps" : "шагов"}
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -225,7 +256,7 @@ export default function ProgramDetailPage() {
                       onClick={() => setExpandedWorkoutId(open ? null : wk.id)}
                       className="px-3.5 py-2.5 rounded-full bg-[#EFE7E1] text-xs font-medium text-[#2C1F1A] inline-flex items-center gap-1"
                     >
-                      <span>Упражнения</span>
+                      <span>{isEn ? "Exercises" : "Упражнения"}</span>
                       <ChevronDown
                         className={`w-3.5 h-3.5 transition-transform ${open ? "rotate-180" : ""}`}
                       />
@@ -236,7 +267,7 @@ export default function ProgramDetailPage() {
                       className="px-5 py-2.5 rounded-full bg-[#2C1F1A] hover:bg-[#4B362F] text-[#FAF7F5] text-xs font-semibold inline-flex items-center gap-1.5"
                     >
                       <Play className="w-3.5 h-3.5 fill-current" />
-                      <span>Старт</span>
+                      <span>{isEn ? "Start" : "Старт"}</span>
                     </button>
                   </div>
                 </div>
@@ -262,7 +293,7 @@ export default function ProgramDetailPage() {
                               <p className="text-xs text-[#8D7366] mt-0.5">{st.cue}</p>
                             </div>
                             <span className="text-xs font-semibold text-[#4B362F] tabular-nums shrink-0">
-                              {Math.round(st.durationSec / 60)} м
+                              {Math.round(st.durationSec / 60)} {isEn ? "m" : "м"}
                             </span>
                           </div>
                         ))}
@@ -278,7 +309,7 @@ export default function ProgramDetailPage() {
         <aside className="lg:col-span-4 space-y-5">
           <div className="rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-6 space-y-4">
             <p className="text-xs font-semibold uppercase tracking-widest text-[#8D7366]">
-              ЧТО ДАЁТ ПРОГРАММА
+              {isEn ? "WHAT YOU GAIN" : "ЧТО ДАЁТ ПРОГРАММА"}
             </p>
             <ul className="space-y-3">
               {program.highlights.map((h) => (

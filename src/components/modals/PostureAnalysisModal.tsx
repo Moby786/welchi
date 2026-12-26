@@ -10,35 +10,45 @@ import { ThreePostureAura } from "@/components/three/ThreePostureAura";
 const EXERCISES = [
   {
     id: "standing",
-    label: "Осанка стоя",
+    ruLabel: "Осанка стоя",
+    enLabel: "Standing Posture",
     spine: 96,
     symmetry: 94,
     balance: 92,
-    feedback:
-      "Ось позвоночника ровная (96%). Мягко опустите правое плечо на 1 см и вытянитесь макушкой вверх во время работы за экраном.",
+    ruFeedback: (s: number) =>
+      `Ось позвоночника ровная (${s}%). Мягко опустите правое плечо на 1 см и вытянитесь макушкой вверх во время работы за экраном.`,
+    enFeedback: (s: number) =>
+      `Spinal axis is well aligned (${s}%). Softly lower your right shoulder by 1 cm and lengthen through the crown of your head during desk work.`,
   },
   {
     id: "squat",
-    label: "Глубокий присед",
+    ruLabel: "Глубокий присед",
+    enLabel: "Deep Squat",
     spine: 93,
     symmetry: 95,
     balance: 91,
-    feedback:
-      "Отличный контроль коленей по линии стоп и нейтральная поясница. Сохраняйте опору на всю стопу при выходе вверх.",
+    ruFeedback: (s: number) =>
+      `Отличный контроль коленей по линии стоп и нейтральная поясница (спина ${s}%). Сохраняйте опору на всю стопу при выходе вверх.`,
+    enFeedback: (s: number) =>
+      `Strong knee tracking over toes and neutral lumbar curve (spine ${s}%). Keep even full-foot pressure as you drive upward.`,
   },
   {
     id: "plank",
-    label: "Планка",
+    ruLabel: "Планка",
+    enLabel: "Plank Alignment",
     spine: 95,
     symmetry: 92,
     balance: 96,
-    feedback:
-      "Кор стабилен, таз не провисает. Слегка уведите лопатки вниз к талии для идеального выравнивания плеч.",
+    ruFeedback: (s: number) =>
+      `Кор стабилен (спина ${s}%), таз не провисает. Слегка уведите лопатки вниз к талии для идеального выравнивания плеч.`,
+    enFeedback: (s: number) =>
+      `Core is braced cleanly (spine ${s}%) with level hips. Glide shoulder blades gently down toward your waist for crisp alignment.`,
   },
 ];
 
 function PostureModalInner() {
-  const { closePostureModal, user, openAuthModal, notify } = useWelchi();
+  const { lang, closePostureModal, user, openAuthModal, notify } = useWelchi();
+  const isEn = lang === "en";
   const [selected, setSelected] = useState(EXERCISES[0]);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -48,7 +58,6 @@ function PostureModalInner() {
     spine: number;
     symmetry: number;
     balance: number;
-    feedback: string;
   } | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -63,7 +72,11 @@ function PostureModalInner() {
   async function enableCamera() {
     setCameraError(null);
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-      setCameraError("Камера недоступна в этом браузере. Используется 3D-сканер биомеханики.");
+      setCameraError(
+        isEn
+          ? "Camera is unavailable in this browser. Using the interactive 3D biomechanics scanner."
+          : "Камера недоступна в этом браузере. Используется 3D-сканер биомеханики."
+      );
       return;
     }
     try {
@@ -79,7 +92,11 @@ function PostureModalInner() {
         }
       }, 60);
     } catch {
-      setCameraError("Доступ к камере отклонён. Используем интерактивный 3D-сканер осанки.");
+      setCameraError(
+        isEn
+          ? "Camera permission declined. Continuing with the interactive 3D posture scanner."
+          : "Доступ к камере отклонён. Используем интерактивный 3D-сканер осанки."
+      );
     }
   }
 
@@ -93,40 +110,47 @@ function PostureModalInner() {
       const balance = Math.min(99, selected.balance + jitter);
       const overall = Math.round((spine + symmetry + balance) / 3);
       setScanning(false);
-      setResult({
-        overall,
-        spine,
-        symmetry,
-        balance,
-        feedback:
-          selected.id === "standing"
-            ? `Ось позвоночника ровная (${spine}%). Мягко опустите правое плечо на 1 см и вытянитесь макушкой вверх во время работы за экраном.`
-            : selected.feedback,
-      });
+      setResult({ overall, spine, symmetry, balance });
       setTimeout(() => {
         resultRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
       }, 80);
-    }, 1500);
+    }, 1400);
   }
+
+  const renderedFeedback = result
+    ? isEn
+      ? selected.enFeedback(result.spine)
+      : selected.ruFeedback(result.spine)
+    : "";
 
   async function handleSaveScan() {
     if (!result) return;
     if (!user) {
       closePostureModal();
       openAuthModal("login");
-      notify("Войдите, чтобы сохранить результат в Паспорт здоровья.", "info");
+      notify(
+        isEn
+          ? "Sign in to save posture scans to your Wellness Passport."
+          : "Войдите, чтобы сохранить результат в Паспорт здоровья.",
+        "info"
+      );
       return;
     }
+    const exLabel = isEn ? selected.enLabel : selected.ruLabel;
     await savePostureScan({
       userId: user.id,
-      exercise: selected.label,
+      exercise: exLabel,
       overallScore: result.overall,
       spineScore: result.spine,
       symmetryScore: result.symmetry,
       balanceScore: result.balance,
-      feedback: result.feedback,
+      feedback: renderedFeedback,
     });
-    notify(`Анализ «${selected.label}» (${result.overall}%) сохранён в Паспорт здоровья.`);
+    notify(
+      isEn
+        ? `Scan "${exLabel}" (${result.overall}%) saved to your Wellness Passport.`
+        : `Анализ «${exLabel}» (${result.overall}%) сохранён в Паспорт здоровья.`
+    );
     closePostureModal();
   }
 
@@ -141,7 +165,7 @@ function PostureModalInner() {
       <button
         type="button"
         onClick={closePostureModal}
-        aria-label="Закрыть ИИ-анализ движения"
+        aria-label={isEn ? "Close AI posture analysis" : "Закрыть ИИ-анализ движения"}
         className="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-[#DBC4BB]"
       >
         <X className="w-4 h-4" />
@@ -149,10 +173,11 @@ function PostureModalInner() {
 
       <div className="space-y-1 mb-4 pr-11">
         <p className="text-[10px] sm:text-[11px] uppercase tracking-[0.18em] text-[#E7B6B3] flex items-center gap-1.5">
-          <ScanLine className="w-3.5 h-3.5 shrink-0" /> ИИ-АНАЛИЗ ДВИЖЕНИЯ И ОСАНКИ
+          <ScanLine className="w-3.5 h-3.5 shrink-0" />{" "}
+          {isEn ? "AI MOVEMENT & POSTURE ANALYSIS" : "ИИ-АНАЛИЗ ДВИЖЕНИЯ И ОСАНКИ"}
         </p>
         <h2 className="font-display text-xl sm:text-3xl font-light leading-snug">
-          Проверка техники в реальном времени
+          {isEn ? "Real-time alignment check" : "Проверка техники в реальном времени"}
         </h2>
       </div>
 
@@ -172,7 +197,7 @@ function PostureModalInner() {
                 : "bg-[#2C1F1A] text-[#DBC4BB] hover:bg-[#3A2A24]"
             }`}
           >
-            {ex.label}
+            {isEn ? ex.enLabel : ex.ruLabel}
           </button>
         ))}
       </div>
@@ -181,10 +206,16 @@ function PostureModalInner() {
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <span className="px-3 py-1 rounded-full bg-[#2C1F1A] border border-white/10 text-[11px] text-[#E7B6B3]">
           {scanning
-            ? "Сканирование 10 точек..."
+            ? isEn
+              ? "Scanning 10 landmarks..."
+              : "Сканирование 10 точек..."
             : cameraActive
-              ? "Камера активна + 3D-сетка"
-              : "3D-модель биомеханики"}
+              ? isEn
+                ? "Camera active + 3D mesh"
+                : "Камера активна + 3D-сетка"
+              : isEn
+                ? "3D biomechanics model"
+                : "3D-модель биомеханики"}
         </span>
         {!cameraActive && (
           <button
@@ -193,7 +224,7 @@ function PostureModalInner() {
             className="px-3.5 py-1.5 rounded-full bg-[#2C1F1A] hover:bg-[#4B362F] border border-white/15 text-[11px] font-medium text-[#FAF7F5] inline-flex items-center gap-1.5"
           >
             <Camera className="w-3.5 h-3.5 text-[#E7B6B3]" />
-            <span>Включить камеру</span>
+            <span>{isEn ? "Enable Camera" : "Включить камеру"}</span>
           </button>
         )}
       </div>
@@ -213,7 +244,9 @@ function PostureModalInner() {
 
         <div className="absolute bottom-2.5 left-3 right-3 flex items-center gap-1.5 text-[10px] text-[#DBC4BB]/80 bg-[#16100D]/80 px-3 py-1 rounded-full w-fit max-w-full">
           <Shield className="w-3 h-3 text-[#E7B6B3] shrink-0" />
-          <span className="truncate">Локальная обработка в браузере</span>
+          <span className="truncate">
+            {isEn ? "Processed locally in your browser" : "Локальная обработка в браузере"}
+          </span>
         </div>
       </div>
 
@@ -231,9 +264,11 @@ function PostureModalInner() {
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[10px] uppercase tracking-widest text-[#E7B6B3]">
-                РЕЗУЛЬТАТ АНАЛИЗА
+                {isEn ? "SCAN RESULT" : "РЕЗУЛЬТАТ АНАЛИЗА"}
               </p>
-              <h3 className="font-display text-lg sm:text-xl mt-0.5 truncate">{selected.label}</h3>
+              <h3 className="font-display text-lg sm:text-xl mt-0.5 truncate">
+                {isEn ? selected.enLabel : selected.ruLabel}
+              </h3>
             </div>
             <div className="px-3.5 py-1.5 rounded-2xl bg-[#E7B6B3] text-[#2C1F1A] font-display text-xl sm:text-2xl font-bold tabular-nums shrink-0">
               {result.overall}%
@@ -242,9 +277,9 @@ function PostureModalInner() {
 
           <div className="grid grid-cols-3 gap-2 text-center">
             {[
-              ["Спина", `${result.spine}%`],
-              ["Симметрия", `${result.symmetry}%`],
-              ["Баланс", `${result.balance}%`],
+              [isEn ? "Spine" : "Спина", `${result.spine}%`],
+              [isEn ? "Symmetry" : "Симметрия", `${result.symmetry}%`],
+              [isEn ? "Balance" : "Баланс", `${result.balance}%`],
             ].map(([lbl, val]) => (
               <div key={lbl} className="rounded-2xl bg-[#201612] p-2 sm:p-2.5 border border-white/8 min-w-0">
                 <p className="text-[10px] text-[#DBC4BB]/75 leading-tight">{lbl}</p>
@@ -255,7 +290,7 @@ function PostureModalInner() {
             ))}
           </div>
 
-          <p className="text-xs sm:text-sm text-[#DBC4BB] leading-relaxed">{result.feedback}</p>
+          <p className="text-xs sm:text-sm text-[#DBC4BB] leading-relaxed">{renderedFeedback}</p>
 
           <div className="flex flex-col sm:flex-row gap-2.5">
             <button
@@ -263,15 +298,15 @@ function PostureModalInner() {
               onClick={runScan}
               className="px-5 py-3 rounded-full bg-white/10 hover:bg-white/15 text-xs font-medium text-[#FAF7F5]"
             >
-              Повторить скан
+              {isEn ? "Scan Again" : "Повторить скан"}
             </button>
             <button
               type="button"
               onClick={handleSaveScan}
-              className="flex-1 py-3 px-6 rounded-full bg-[#E7B6B3] hover:bg-[#F1CBC8] text-[#2C1F1A] text-sm font-semibold inline-flex items-center justify-center gap-2"
+              className="flex-1 py-3 px-6 rounded-full bg-[#E7B6B3] hover:bg-[#F1CBC8] text-[#2C1F1A] font-semibold text-sm flex items-center justify-center gap-2"
             >
               <CheckCircle2 className="w-4 h-4" />
-              <span>Сохранить в Паспорт</span>
+              <span>{isEn ? "Save to Passport" : "Сохранить в Паспорт"}</span>
             </button>
           </div>
         </div>
@@ -280,10 +315,18 @@ function PostureModalInner() {
           type="button"
           disabled={scanning}
           onClick={runScan}
-          className="w-full py-3.5 px-6 rounded-full bg-[#E7B6B3] hover:bg-[#F1CBC8] text-[#2C1F1A] font-semibold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+          className="w-full py-3.5 px-6 rounded-full bg-[#E7B6B3] hover:bg-[#F1CBC8] text-[#2C1F1A] font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-70 shadow-lg"
         >
           <Sparkles className={`w-4 h-4 ${scanning ? "animate-spin" : ""}`} />
-          <span>{scanning ? "Анализируем осанку и углы..." : "Запустить ИИ-сканирование"}</span>
+          <span>
+            {scanning
+              ? isEn
+                ? "Analyzing alignment..."
+                : "Анализируем биомеханику..."
+              : isEn
+                ? "Run AI Posture Scan"
+                : "Запустить ИИ-сканирование"}
+          </span>
         </button>
       )}
     </motion.div>
@@ -301,7 +344,7 @@ export function PostureAnalysisModal() {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={closePostureModal}
-          className="fixed inset-0 z-[84] flex items-center justify-center p-2.5 sm:p-5 bg-[#140E0B]/85 backdrop-blur-lg"
+          className="fixed inset-0 z-[84] flex items-center justify-center p-3 sm:p-4 bg-[#140E0B]/85 backdrop-blur-lg"
         >
           <PostureModalInner />
         </motion.div>

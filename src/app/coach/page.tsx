@@ -31,22 +31,34 @@ import {
   toggleFocusTag,
 } from "@/lib/db";
 import { generateCoachReply } from "@/lib/coach/engine";
+import { localizeProgram, localizeRecipe, localizeUser, tFocusTag } from "@/lib/i18n/catalog";
 import type { CoachAction } from "@/lib/db/types";
 import { useWelchi } from "@/components/providers/WelchiProvider";
 
-const QUICK_PROMPTS = [
-  "Сделай интеллектуальный обзор моей недели",
-  "Зажата шея и спина после рабочего дня",
-  "Что съесть на ужин, чтобы закрыть норму белка?",
-  "Адаптируй тренировку под мою фазу цикла",
-  "Я в отеле в командировке, что сделать за 15 минут?",
-  "Устала к вечеру, помоги настроиться на сон",
-];
+const QUICK_PROMPTS = {
+  ru: [
+    "Сделай интеллектуальный обзор моей недели",
+    "Зажата шея и спина после рабочего дня",
+    "Что съесть на ужин, чтобы закрыть норму белка?",
+    "Адаптируй тренировку под мою фазу цикла",
+    "Я в отеле в командировке, что сделать за 15 минут?",
+    "Устала к вечеру, помоги настроиться на сон",
+  ],
+  en: [
+    "Give me an intelligent review of my week",
+    "My neck and upper back feel tight after desk work",
+    "What should I eat for dinner to hit my protein goal?",
+    "Adapt today's workout to my cycle phase",
+    "I am in a hotel room, what can I do in 15 minutes?",
+    "I feel tired tonight, help me unwind for deep sleep",
+  ],
+};
 
 export default function CoachPage() {
   const router = useRouter();
   const {
     isReady,
+    lang,
     user,
     programs,
     workouts,
@@ -62,6 +74,7 @@ export default function CoachPage() {
     notify,
   } = useWelchi();
 
+  const isEn = lang === "en";
   const [input, setInput] = useState("");
   const [thinking, setThinking] = useState(false);
   const [listening, setListening] = useState(false);
@@ -81,12 +94,12 @@ export default function CoachPage() {
     prevCountRef.current = coachMessages.length;
   }, [coachMessages.length, thinking]);
 
-  function speakRussian(text: string) {
+  function speakReply(text: string) {
     if (!voiceReplyOn || typeof window === "undefined" || !("speechSynthesis" in window)) return;
     try {
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
-      u.lang = "ru-RU";
+      u.lang = isEn ? "en-US" : "ru-RU";
       u.rate = 1.02;
       window.speechSynthesis.speak(u);
     } catch {
@@ -106,18 +119,22 @@ export default function CoachPage() {
     setThinking(true);
     try {
       await new Promise((r) => setTimeout(r, 420));
-      const reply = generateCoachReply(clean, {
-        user,
-        todayMeals,
-        workoutLogs,
-        enrollments,
-        checkin: todayCheckin,
-        programs,
-        workouts,
-        recipes,
-      });
+      const reply = generateCoachReply(
+        clean,
+        {
+          user,
+          todayMeals,
+          workoutLogs,
+          enrollments,
+          checkin: todayCheckin,
+          programs,
+          workouts,
+          recipes,
+        },
+        lang
+      );
       await addCoachExchange(user.id, clean, reply.content, reply.actions);
-      speakRussian(reply.content);
+      speakReply(reply.content);
     } finally {
       setThinking(false);
     }
@@ -128,6 +145,10 @@ export default function CoachPage() {
       setListening(false);
       return;
     }
+    const fallbackPrompt = isEn
+      ? "Give me an intelligent review of my week"
+      : "Сделай интеллектуальный обзор моей недели";
+
     const SpeechRec =
       typeof window !== "undefined"
         ? (window as unknown as {
@@ -161,19 +182,21 @@ export default function CoachPage() {
         : undefined;
 
     if (!SpeechRec) {
-      // Graceful voice demo fallback
       setListening(true);
-      notify("Голосовой демо-режим: слушаю запрос...", "info");
+      notify(
+        isEn ? "Voice demo mode: listening to your request..." : "Голосовой демо-режим: слушаю запрос...",
+        "info"
+      );
       setTimeout(() => {
         setListening(false);
-        handleSend("Сделай интеллектуальный обзор моей недели");
-      }, 1200);
+        handleSend(fallbackPrompt);
+      }, 1100);
       return;
     }
 
     try {
       const rec = new SpeechRec();
-      rec.lang = "ru-RU";
+      rec.lang = isEn ? "en-US" : "ru-RU";
       rec.interimResults = false;
       setListening(true);
       rec.onresult = (e) => {
@@ -185,13 +208,13 @@ export default function CoachPage() {
       };
       rec.onerror = () => {
         setListening(false);
-        handleSend("Сделай интеллектуальный обзор моей недели");
+        handleSend(fallbackPrompt);
       };
       rec.onend = () => setListening(false);
       rec.start();
     } catch {
       setListening(false);
-      handleSend("Сделай интеллектуальный обзор моей недели");
+      handleSend(fallbackPrompt);
     }
   }
 
@@ -209,29 +232,39 @@ export default function CoachPage() {
       return;
     }
     if (action.type === "log_recipe") {
-      const rec = recipes.find((r) => r.id === action.targetId);
-      if (!rec) return;
+      const rawRec = recipes.find((r) => r.id === action.targetId);
+      if (!rawRec) return;
+      const rec = localizeRecipe(rawRec, lang);
       await logMeal({
         userId: user.id,
-        mealType: rec.mealType,
-        recipeId: rec.id,
-        name: rec.title,
-        calories: rec.calories,
-        protein: rec.protein,
-        carbs: rec.carbs,
-        fat: rec.fat,
+        mealType: rawRec.mealType,
+        recipeId: rawRec.id,
+        name: rawRec.title,
+        calories: rawRec.calories,
+        protein: rawRec.protein,
+        carbs: rawRec.carbs,
+        fat: rawRec.fat,
         source: "recipe",
       });
-      notify(`ИИ-коуч записал «${rec.title}» (+${rec.calories} ккал, ${rec.protein} г белка).`);
+      notify(
+        isEn
+          ? `AI Coach logged "${rec.title}" (+${rec.calories} kcal, ${rec.protein} g protein).`
+          : `ИИ-коуч записал «${rec.title}» (+${rec.calories} ккал, ${rec.protein} г белка).`
+      );
       return;
     }
     if (action.type === "enroll_program") {
-      const prog = programs.find((p) => p.id === action.targetId);
+      const rawProg = programs.find((p) => p.id === action.targetId);
+      const prog = rawProg ? localizeProgram(rawProg, lang) : null;
       const status = await toggleEnrollProgram(user.id, action.targetId);
       notify(
         status === "enrolled"
-          ? `Вы записаны на «${prog?.title ?? "программу"}».`
-          : `Программа убрана из активных.`,
+          ? isEn
+            ? `Enrolled in "${prog?.title ?? "program"}".`
+            : `Вы записаны на «${prog?.title ?? "программу"}».`
+          : isEn
+            ? "Removed from active programs."
+            : "Программа убрана из активных.",
         status === "enrolled" ? "success" : "info"
       );
       return;
@@ -239,12 +272,13 @@ export default function CoachPage() {
     if (action.type === "add_water") {
       const amount = Number(action.targetId) || 250;
       const total = await addWater(user.id, amount);
-      notify(`Гидратация обновлена: ${total} мл.`);
+      notify(isEn ? `Hydration updated: ${total} ml.` : `Гидратация обновлена: ${total} мл.`);
       return;
     }
     if (action.type === "set_focus") {
       const tags = await toggleFocusTag(user.id, action.targetId);
-      notify(`Фокус дня: ${tags.join(", ")}.`);
+      const labels = tags.map((x) => tFocusTag(x, lang)).join(", ");
+      notify(isEn ? `Today's focus: ${labels}.` : `Фокус дня: ${labels}.`);
     }
   }
 
@@ -264,12 +298,16 @@ export default function CoachPage() {
             <UserCheck className="w-7 h-7 text-[#E7B6B3]" />
           </div>
           <div>
-            <p className="text-xs uppercase tracking-[0.2em] text-[#E7B6B3]">WELCHI ИИ-КОУЧ</p>
+            <p className="text-xs uppercase tracking-[0.2em] text-[#E7B6B3]">
+              {isEn ? "WELCHI AI COACH" : "WELCHI ИИ-КОУЧ"}
+            </p>
             <h1 className="font-display text-3xl font-light mt-2">
-              Персональный наставник 24/7
+              {isEn ? "Your 24/7 personal guide" : "Персональный наставник 24/7"}
             </h1>
             <p className="text-sm text-[#DBC4BB]/85 mt-2">
-              Войдите, чтобы ИИ-коуч видел ваш Индекс благополучия, сон, белок и программу дня.
+              {isEn
+                ? "Sign in so AI Coach can tailor workouts and nutrition around your live Wellness Score, sleep, and protein intake."
+                : "Войдите, чтобы ИИ-коуч видел ваш Индекс благополучия, сон, белок и программу дня."}
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-3">
@@ -278,22 +316,42 @@ export default function CoachPage() {
               onClick={() => openAuthModal("login")}
               className="flex-1 py-3.5 px-6 rounded-full bg-[#E7B6B3] text-[#2C1F1A] font-semibold text-sm"
             >
-              Войти
+              {isEn ? "Sign In" : "Войти"}
             </button>
             <button
               type="button"
               onClick={async () => {
                 const res = await quickLoginDemo("eva@welchi.app");
-                if (res.ok) notify("Вы вошли как Ева Линдквист.");
+                if (res.ok) {
+                  notify(
+                    isEn ? "Signed in as Eva Lindqvist." : "Вы вошли как Ева Линдквист."
+                  );
+                }
               }}
               className="flex-1 py-3.5 px-6 rounded-full bg-white/10 text-[#FAF7F5] text-sm font-medium"
             >
-              Демо-вход (Ева)
+              {isEn ? "Demo Login (Eva)" : "Демо-вход (Ева)"}
             </button>
           </div>
         </div>
       </div>
     );
+  }
+
+  const displayUser = localizeUser(user, lang);
+
+  function localizeWelcomeAction(act: CoachAction): CoachAction {
+    if (!isEn) return act;
+    if (act.targetId === "wk-morning-sculpt") {
+      return { ...act, label: "Start Morning Sculpt", detail: "25 min · Pilates · 215 kcal" };
+    }
+    if (act.targetId === "rec-wild-salmon-tahini") {
+      return { ...act, label: "Log Dinner: Wild Salmon", detail: "560 kcal · 42 g protein" };
+    }
+    if (act.targetId === "wk-desk-decompression") {
+      return { ...act, label: "Start Spine Decompression", detail: "20 min · Posture & Relief" };
+    }
+    return act;
   }
 
   return (
@@ -302,10 +360,11 @@ export default function CoachPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-9 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <p className="text-xs uppercase tracking-[0.22em] text-[#E7B6B3] flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5" /> ПЕРСОНАЛЬНЫЙ ИИ-КОУЧ · ГОЛОС И ЧАТ
+              <Sparkles className="w-3.5 h-3.5" />{" "}
+              {isEn ? "PERSONAL AI COACH · VOICE & CHAT" : "ПЕРСОНАЛЬНЫЙ ИИ-КОУЧ · ГОЛОС И ЧАТ"}
             </p>
             <h1 className="font-display text-3xl sm:text-4xl font-light mt-1.5">
-              Ваш ежедневный велнес-наставник
+              {isEn ? "Your daily wellness coach" : "Ваш ежедневный велнес-наставник"}
             </h1>
           </div>
           <div className="flex items-center gap-2">
@@ -314,7 +373,13 @@ export default function CoachPage() {
               onClick={() => {
                 setVoiceReplyOn((v) => !v);
                 notify(
-                  !voiceReplyOn ? "Голосовая озвучка ответов включена." : "Озвучка ответов выключена.",
+                  !voiceReplyOn
+                    ? isEn
+                      ? "Spoken AI voice replies enabled."
+                      : "Голосовая озвучка ответов включена."
+                    : isEn
+                      ? "Spoken replies muted."
+                      : "Озвучка ответов выключена.",
                   "info"
                 );
               }}
@@ -325,17 +390,25 @@ export default function CoachPage() {
               }`}
             >
               {voiceReplyOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-              <span>{voiceReplyOn ? "Голос вкл" : "Озвучка"}</span>
+              <span>
+                {voiceReplyOn
+                  ? isEn
+                    ? "Voice On"
+                    : "Голос вкл"
+                  : isEn
+                    ? "Voice Replies"
+                    : "Озвучка"}
+              </span>
             </button>
             <button
               type="button"
               onClick={async () => {
-                await clearCoachHistory(user.id);
-                notify("Диалог обновлён.", "info");
+                await clearCoachHistory(user.id, lang);
+                notify(isEn ? "Conversation reset." : "Диалог обновлён.", "info");
               }}
               className="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/18 text-xs font-medium text-[#DBC4BB] inline-flex items-center gap-1.5"
             >
-              <RotateCcw className="w-3.5 h-3.5" /> Сбросить
+              <RotateCcw className="w-3.5 h-3.5" /> {isEn ? "Reset" : "Сбросить"}
             </button>
           </div>
         </div>
@@ -346,7 +419,9 @@ export default function CoachPage() {
         <aside className="lg:col-span-4 space-y-4">
           <div className="rounded-3xl bg-[#2C1F1A] text-[#FAF7F5] p-6 space-y-4 shadow-lg">
             <div className="flex items-center justify-between">
-              <p className="text-xs uppercase tracking-widest text-[#E7B6B3]">ЖИВОЙ КОНТЕКСТ</p>
+              <p className="text-xs uppercase tracking-widest text-[#E7B6B3]">
+                {isEn ? "LIVE CONTEXT" : "ЖИВОЙ КОНТЕКСТ"}
+              </p>
               <span className="inline-flex items-center gap-1.5 text-[11px] text-[#DBC4BB]">
                 <span className="w-2 h-2 rounded-full bg-[#E7B6B3] animate-pulse" /> IndexedDB
               </span>
@@ -354,29 +429,31 @@ export default function CoachPage() {
 
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="rounded-2xl bg-[#211713] p-3.5 border border-white/8">
-                <p className="text-[#DBC4BB]/70">Индекс дня</p>
+                <p className="text-[#DBC4BB]/70">{isEn ? "Wellness Score" : "Индекс дня"}</p>
                 <p className="font-display text-xl text-[#E7B6B3] mt-0.5 tabular-nums">
                   {wellnessScore.overall} / 100
                 </p>
               </div>
               <div className="rounded-2xl bg-[#211713] p-3.5 border border-white/8">
                 <p className="text-[#DBC4BB]/70 flex items-center gap-1">
-                  <Flame className="w-3 h-3 text-[#E7B6B3]" /> Серия
+                  <Flame className="w-3 h-3 text-[#E7B6B3]" /> {isEn ? "Streak" : "Серия"}
                 </p>
                 <p className="font-display text-xl text-[#FAF7F5] mt-0.5 tabular-nums">
-                  {user.streakDays} дн.
+                  {user.streakDays} {isEn ? "d" : "дн."}
                 </p>
               </div>
               <div className="rounded-2xl bg-[#211713] p-3.5 border border-white/8">
-                <p className="text-[#DBC4BB]/70">Питание</p>
+                <p className="text-[#DBC4BB]/70">{isEn ? "Nutrition" : "Питание"}</p>
                 <p className="text-sm font-semibold text-[#FAF7F5] mt-1 tabular-nums">
-                  {caloriesToday} ккал · {proteinToday}г Б
+                  {isEn
+                    ? `${caloriesToday} kcal · ${proteinToday}g P`
+                    : `${caloriesToday} ккал · ${proteinToday}г Б`}
                 </p>
               </div>
               <div className="rounded-2xl bg-[#211713] p-3.5 border border-white/8">
-                <p className="text-[#DBC4BB]/70">Ресурс / HRV</p>
+                <p className="text-[#DBC4BB]/70">{isEn ? "Recovery / HRV" : "Ресурс / HRV"}</p>
                 <p className="text-sm font-semibold text-[#FAF7F5] mt-1 tabular-nums">
-                  {todayCheckin?.recoveryScore ?? 82}% · {user.hrvMs} мс
+                  {todayCheckin?.recoveryScore ?? 82}% · {user.hrvMs} {isEn ? "ms" : "мс"}
                 </p>
               </div>
             </div>
@@ -384,10 +461,10 @@ export default function CoachPage() {
 
           <div className="rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-5 space-y-3">
             <p className="text-xs font-semibold uppercase tracking-widest text-[#8D7366] flex items-center gap-1.5">
-              <Activity className="w-3.5 h-3.5" /> Быстрые запросы
+              <Activity className="w-3.5 h-3.5" /> {isEn ? "Quick Prompts" : "Быстрые запросы"}
             </p>
             <div className="flex flex-col gap-2">
-              {QUICK_PROMPTS.map((qp) => (
+              {QUICK_PROMPTS[lang].map((qp) => (
                 <button
                   key={qp}
                   type="button"
@@ -407,10 +484,22 @@ export default function CoachPage() {
           <div ref={scrollListRef} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
             {coachMessages.map((msg) => {
               const isUser = msg.role === "user";
-              const renderedContent =
-                msg.id === "cmsg-eva-welcome"
-                  ? `Доброе утро, ${user.name.split(" ")[0]}. Ваш живой Индекс благополучия сейчас ${wellnessScore.overall} из 100: восстановление ${todayCheckin?.recoveryScore ?? 82}%, ${(todayCheckin?.steps ?? 6240).toLocaleString("ru-RU")} шагов, ${caloriesToday} ккал (${proteinToday} г белка) и серия ${user.streakDays} дней. Голосовой режим и видео-тренировки готовы к запуску ниже.`
-                  : msg.content;
+              let renderedContent = msg.content;
+              if (msg.id === "cmsg-eva-welcome") {
+                renderedContent = isEn
+                  ? `Good morning, ${displayUser.firstName}. Your live Wellness Score is ${wellnessScore.overall} out of 100: recovery ${todayCheckin?.recoveryScore ?? 82}%, ${(todayCheckin?.steps ?? 6240).toLocaleString("en-US")} steps, ${caloriesToday} kcal (${proteinToday} g protein), and a ${user.streakDays}-day streak. Voice coaching and HD studio videos are ready below.`
+                  : `Доброе утро, ${displayUser.firstName}. Ваш живой Индекс благополучия сейчас ${wellnessScore.overall} из 100: восстановление ${todayCheckin?.recoveryScore ?? 82}%, ${(todayCheckin?.steps ?? 6240).toLocaleString("ru-RU")} шагов, ${caloriesToday} ккал (${proteinToday} г белка) и серия ${user.streakDays} дней. Голосовой режим и видео-тренировки готовы к запуску ниже.`;
+              } else if (msg.id === "cmsg-marcus-welcome") {
+                renderedContent = isEn
+                  ? `Welcome back, ${displayUser.firstName}. Wellness Score ${wellnessScore.overall}/100, ${user.streakDays}-day streak, recovery ${todayCheckin?.recoveryScore ?? 76}%. Ready for a 20-minute spine decompression flow or a high-protein meal recommendation?`
+                  : `С возвращением, ${displayUser.firstName}. Индекс ${wellnessScore.overall}/100, серия ${user.streakDays} дней, восстановление ${todayCheckin?.recoveryScore ?? 76}%. Готовы к 20-минутной декомпрессии спины и плеч или подберём белковый обед?`;
+              }
+              const renderedActions = msg.actions?.map((a) =>
+                msg.id === "cmsg-eva-welcome" || msg.id === "cmsg-marcus-welcome"
+                  ? localizeWelcomeAction(a)
+                  : a
+              );
+
               return (
                 <motion.div
                   key={msg.id}
@@ -427,15 +516,15 @@ export default function CoachPage() {
                   >
                     {!isUser && (
                       <p className="text-[10px] font-semibold uppercase tracking-widest text-[#8D7366] mb-1.5 flex items-center gap-1">
-                        <Sparkles className="w-3 h-3" /> welchi ИИ-Коуч
+                        <Sparkles className="w-3 h-3" /> {isEn ? "welchi AI Coach" : "welchi ИИ-Коуч"}
                       </p>
                     )}
                     <p>{renderedContent}</p>
                   </div>
 
-                  {msg.actions && msg.actions.length > 0 && (
+                  {renderedActions && renderedActions.length > 0 && (
                     <div className="mt-2.5 flex flex-wrap gap-2 max-w-[92%]">
-                      {msg.actions.map((act) => (
+                      {renderedActions.map((act) => (
                         <button
                           key={`${msg.id}-${act.type}-${act.targetId}`}
                           type="button"
@@ -465,7 +554,7 @@ export default function CoachPage() {
             {thinking && (
               <div className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-white border border-[#E7DCD5] w-fit text-xs text-[#8D7366]">
                 <Sparkles className="w-3.5 h-3.5 animate-spin" />
-                <span>Анализирую ваши показатели...</span>
+                <span>{isEn ? "Analyzing your live metrics..." : "Анализирую ваши показатели..."}</span>
               </div>
             )}
           </div>
@@ -480,7 +569,7 @@ export default function CoachPage() {
             <button
               type="button"
               onClick={handleVoiceInput}
-              aria-label="Голосовой ввод"
+              aria-label={isEn ? "Voice input" : "Голосовой ввод"}
               className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 transition-all ${
                 listening
                   ? "bg-rose-500 text-white animate-pulse"
@@ -491,7 +580,7 @@ export default function CoachPage() {
             </button>
 
             <label htmlFor="coach-prompt" className="sr-only">
-              Сообщение ИИ-коучу
+              {isEn ? "Message AI Coach" : "Сообщение ИИ-коучу"}
             </label>
             <input
               id="coach-prompt"
@@ -501,8 +590,12 @@ export default function CoachPage() {
               onChange={(e) => setInput(e.target.value)}
               placeholder={
                 listening
-                  ? "Слушаю ваш голос..."
-                  : "Спросите про тренировку, осанку, питание или сон..."
+                  ? isEn
+                    ? "Listening to your voice..."
+                    : "Слушаю ваш голос..."
+                  : isEn
+                    ? "Ask about workouts, posture, nutrition, or sleep..."
+                    : "Спросите про тренировку, осанку, питание или сон..."
               }
               className="flex-1 px-4 py-3 rounded-full bg-[#FAF7F5] border border-[#DBC4BB] text-sm text-[#2C1F1A] placeholder:text-[#8D7366]/65 focus:outline-none focus:border-[#4B362F]"
             />
@@ -510,7 +603,7 @@ export default function CoachPage() {
             <button
               type="submit"
               disabled={!input.trim() || thinking}
-              aria-label="Отправить сообщение"
+              aria-label={isEn ? "Send message" : "Отправить сообщение"}
               className="w-11 h-11 rounded-full bg-[#2C1F1A] hover:bg-[#4B362F] text-[#E7B6B3] flex items-center justify-center shrink-0 disabled:opacity-45"
             >
               <Send className="w-4 h-4" />

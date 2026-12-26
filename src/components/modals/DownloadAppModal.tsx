@@ -13,7 +13,8 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 export function DownloadAppModal() {
-  const { downloadModalOpen, closeDownloadModal, notify } = useWelchi();
+  const { lang, downloadModalOpen, closeDownloadModal, notify } = useWelchi();
+  const isEn = lang === "en";
   const router = useRouter();
   const [platform, setPlatform] = useState<"ios" | "android" | "web">("ios");
   const [copied, setCopied] = useState(false);
@@ -33,10 +34,19 @@ export function DownloadAppModal() {
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
-      notify("Ссылка на welchi скопирована. Откройте её на смартфоне для установки.");
+      notify(
+        isEn
+          ? "welchi link copied. Open it on your phone to install."
+          : "Ссылка на welchi скопирована. Откройте её на смартфоне для установки."
+      );
       setTimeout(() => setCopied(false), 2400);
     } catch {
-      notify("Скопируйте адрес из строки браузера.", "info");
+      notify(
+        isEn
+          ? "Copy the link directly from your browser address bar."
+          : "Скопируйте адрес из строки браузера.",
+        "info"
+      );
     }
   }
 
@@ -45,13 +55,22 @@ export function DownloadAppModal() {
       await deferredPrompt.prompt();
       const res = await deferredPrompt.userChoice;
       if (res.outcome === "accepted") {
-        notify("welchi добавлено на главный экран вашего устройства.");
+        notify(
+          isEn
+            ? "welchi has been added to your home screen."
+            : "welchi добавлено на главный экран вашего устройства."
+        );
         closeDownloadModal();
       }
       setDeferredPrompt(null);
       return;
     }
-    notify("Следуйте короткой инструкции ниже для вашего устройства.", "info");
+    notify(
+      isEn
+        ? "Follow the quick steps below for your device."
+        : "Следуйте короткой инструкции ниже для вашего устройства.",
+      "info"
+    );
   }
 
   return (
@@ -75,7 +94,7 @@ export function DownloadAppModal() {
             <button
               type="button"
               onClick={closeDownloadModal}
-              aria-label="Закрыть окно установки"
+              aria-label={isEn ? "Close install dialog" : "Закрыть окно установки"}
               className="absolute top-5 right-5 w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-[#DBC4BB]"
             >
               <X className="w-4 h-4" />
@@ -91,7 +110,9 @@ export function DownloadAppModal() {
                   </span>
                 </div>
                 <p className="text-xs text-[#DBC4BB]/80 mt-1">
-                  Офлайн-веб-приложение с локальной синхронизацией IndexedDB
+                  {isEn
+                    ? "Offline-ready web app with local IndexedDB sync"
+                    : "Офлайн-веб-приложение с локальной синхронизацией IndexedDB"}
                 </p>
               </div>
             </div>
@@ -101,7 +122,7 @@ export function DownloadAppModal() {
                 [
                   ["ios", "iPhone / iOS"],
                   ["android", "Android"],
-                  ["web", "Компьютер"],
+                  ["web", isEn ? "Desktop" : "Компьютер"],
                 ] as const
               ).map(([id, label]) => (
                 <button
@@ -124,12 +145,12 @@ export function DownloadAppModal() {
                 <>
                   <p className="font-medium text-[#FAF7F5] flex items-center gap-2">
                     <Smartphone className="w-4 h-4 text-[#E7B6B3]" />
-                    Установка на iPhone или iPad
+                    {isEn ? "Install on iPhone or iPad" : "Установка на iPhone или iPad"}
                   </p>
                   <ol className="list-decimal list-inside space-y-1.5 text-xs sm:text-sm text-[#DBC4BB]/90">
-                    <li>Откройте welchi в браузере Safari на iPhone.</li>
-                    <li>Нажмите «Поделиться» и выберите «На экран Домой».</li>
-                    <li>Запускайте welchi на весь экран как нативное приложение.</li>
+                    <li>{isEn ? "Open welchi in Safari on your iPhone." : "Откройте welchi в браузере Safari на iPhone."}</li>
+                    <li>{isEn ? "Tap Share and select Add to Home Screen." : "Нажмите «Поделиться» и выберите «На экран Домой»."}</li>
+                    <li>{isEn ? "Launch welchi full-screen like a native app." : "Запускайте welchi на весь экран как нативное приложение."}</li>
                   </ol>
                 </>
               )}
@@ -137,12 +158,12 @@ export function DownloadAppModal() {
                 <>
                   <p className="font-medium text-[#FAF7F5] flex items-center gap-2">
                     <Smartphone className="w-4 h-4 text-[#E7B6B3]" />
-                    Установка на Android Chrome
+                    {isEn ? "Install on Android Chrome" : "Установка на Android Chrome"}
                   </p>
                   <ol className="list-decimal list-inside space-y-1.5 text-xs sm:text-sm text-[#DBC4BB]/90">
-                    <li>Откройте welchi в Chrome и нажмите «Установить приложение» в меню.</li>
-                    <li>Иконка welchi появится на главном экране со всеми вашими данными.</li>
-                    <li>Работает мгновенно благодаря локальной базе IndexedDB.</li>
+                    <li>{isEn ? "Open welchi in Chrome and tap Install App from the menu." : "Откройте welchi в Chrome и нажмите «Установить приложение» в меню."}</li>
+                    <li>{isEn ? "The welchi icon appears on your home screen with all local data." : "Иконка welchi появится на главном экране со всеми вашими данными."}</li>
+                    <li>{isEn ? "Launches instantly using browser IndexedDB storage." : "Работает мгновенно благодаря локальной базе IndexedDB."}</li>
                   </ol>
                 </>
               )}
@@ -150,11 +171,12 @@ export function DownloadAppModal() {
                 <>
                   <p className="font-medium text-[#FAF7F5] flex items-center gap-2">
                     <Download className="w-4 h-4 text-[#E7B6B3]" />
-                    Веб-студия на компьютере
+                    {isEn ? "Desktop Web Studio" : "Веб-студия на компьютере"}
                   </p>
                   <p className="text-xs sm:text-sm text-[#DBC4BB]/90 leading-relaxed">
-                    Нажмите иконку установки в адресной строке Chrome или Edge, либо откройте
-                    персональный дашборд «Сегодня» прямо в этой вкладке.
+                    {isEn
+                      ? "Click the install icon in your Chrome or Edge address bar, or open your Today dashboard directly in this tab."
+                      : "Нажмите иконку установки в адресной строке Chrome или Edge, либо откройте персональный дашборд «Сегодня» прямо в этой вкладке."}
                   </p>
                 </>
               )}
@@ -168,7 +190,7 @@ export function DownloadAppModal() {
                   className="flex-1 py-3 px-5 rounded-full bg-[#E7B6B3] hover:bg-[#F1CBC8] text-[#2C1F1A] font-semibold text-sm flex items-center justify-center gap-2"
                 >
                   <Download className="w-4 h-4" />
-                  <span>Установить сейчас</span>
+                  <span>{isEn ? "Install Now" : "Установить сейчас"}</span>
                 </button>
               ) : (
                 <button
@@ -179,7 +201,7 @@ export function DownloadAppModal() {
                   }}
                   className="flex-1 py-3 px-5 rounded-full bg-[#E7B6B3] hover:bg-[#F1CBC8] text-[#2C1F1A] font-semibold text-sm flex items-center justify-center gap-2"
                 >
-                  <span>Открыть «Мой день»</span>
+                  <span>{isEn ? "Open Today Dashboard" : "Открыть «Мой день»"}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               )}
@@ -190,7 +212,15 @@ export function DownloadAppModal() {
                 className="py-3 px-5 rounded-full bg-[#4B362F] hover:bg-[#5E453D] text-[#FAF7F5] text-sm font-medium flex items-center justify-center gap-2"
               >
                 {copied ? <Check className="w-4 h-4 text-[#E7B6B3]" /> : <Copy className="w-4 h-4" />}
-                <span>{copied ? "Скопировано" : "Скопировать ссылку"}</span>
+                <span>
+                  {copied
+                    ? isEn
+                      ? "Copied"
+                      : "Скопировано"
+                    : isEn
+                      ? "Copy Link"
+                      : "Скопировать ссылку"}
+                </span>
               </button>
             </div>
           </motion.div>

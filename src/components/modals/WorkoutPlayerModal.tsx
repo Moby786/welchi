@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { logCompletedWorkout } from "@/lib/db";
 import type { Workout, WorkoutLog } from "@/lib/db/types";
+import { localizeWorkout, tMood } from "@/lib/i18n/catalog";
 import { useWelchi } from "@/components/providers/WelchiProvider";
 
 function playSpaChime(enabled: boolean, freq = 528) {
@@ -47,12 +48,12 @@ function playSpaChime(enabled: boolean, freq = 528) {
   }
 }
 
-function speakStepCue(enabled: boolean, text: string) {
+function speakStepCue(enabled: boolean, text: string, lang: "ru" | "en") {
   if (!enabled || typeof window === "undefined" || !("speechSynthesis" in window)) return;
   try {
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = "ru-RU";
+    u.lang = lang === "en" ? "en-US" : "ru-RU";
     u.rate = 0.98;
     window.speechSynthesis.speak(u);
   } catch {
@@ -67,11 +68,13 @@ function formatMMSS(sec: number): string {
   return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
 }
 
-function WorkoutPlayerContent({ workout }: { workout: Workout }) {
-  const { closeWorkoutPlayer, user, openAuthModal, notify } = useWelchi();
+function WorkoutPlayerContent({ rawWorkout }: { rawWorkout: Workout }) {
+  const { lang, closeWorkoutPlayer, user, openAuthModal, notify } = useWelchi();
+  const isEn = lang === "en";
+  const workout = useMemo(() => localizeWorkout(rawWorkout, lang), [rawWorkout, lang]);
 
   const [stepIndex, setStepIndex] = useState(0);
-  const [remainingSec, setRemainingSec] = useState(workout.steps[0]?.durationSec ?? 60);
+  const [remainingSec, setRemainingSec] = useState(rawWorkout.steps[0]?.durationSec ?? 60);
   const [isPlaying, setIsPlaying] = useState(true);
   const [videoSpeed, setVideoSpeed] = useState<0.75 | 1 | 1.25>(1);
   const [timerFast, setTimerFast] = useState(false);
@@ -85,6 +88,7 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
 
   const soundRef = useRef(soundOn);
   const voiceRef = useRef(voiceGuideOn);
+  const langRef = useRef(lang);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
@@ -95,7 +99,10 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
     voiceRef.current = voiceGuideOn;
   }, [voiceGuideOn]);
 
-  // Synchronize HTML5 instructor video playback and playbackRate with player state
+  useEffect(() => {
+    langRef.current = lang;
+  }, [lang]);
+
   useEffect(() => {
     const vid = videoRef.current;
     if (!vid) return;
@@ -107,7 +114,6 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
     }
   }, [isPlaying, videoSpeed, showCompleteView]);
 
-  // Cleanup any active voice cues on close
   useEffect(() => {
     return () => {
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
@@ -129,12 +135,18 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
       setStepIndex(nextIdx);
       setRemainingSec(nextStep.durationSec);
       playSpaChime(soundRef.current, 528);
-      speakStepCue(voiceRef.current, `${nextStep.name}. ${nextStep.cue}`);
+      speakStepCue(voiceRef.current, `${nextStep.name}. ${nextStep.cue}`, langRef.current);
     } else {
       setIsPlaying(false);
       setShowCompleteView(true);
       playSpaChime(soundRef.current, 660);
-      speakStepCue(voiceRef.current, "Практика завершена. Прекрасная работа.");
+      speakStepCue(
+        voiceRef.current,
+        langRef.current === "en"
+          ? "Session complete. Beautiful work."
+          : "Практика завершена. Прекрасная работа.",
+        langRef.current
+      );
     }
   }, [workout, stepIndex]);
 
@@ -167,7 +179,12 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
     if (!user) {
       closeWorkoutPlayer();
       openAuthModal("login");
-      notify("Войдите, чтобы сохранить завершённую тренировку в студию.", "info");
+      notify(
+        isEn
+          ? "Sign in to save completed sessions to your dashboard."
+          : "Войдите, чтобы сохранить завершённую тренировку в студию.",
+        "info"
+      );
       return;
     }
 
@@ -175,13 +192,15 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
     try {
       await logCompletedWorkout({
         userId: user.id,
-        workout,
+        workout: rawWorkout,
         durationMin: effectiveDurationMin,
         mood,
         notes,
       });
       notify(
-        `Завершено: «${workout.title}» (${effectiveDurationMin} мин · +${effectiveCalories} ккал).`
+        isEn
+          ? `Completed: ${workout.title} (${effectiveDurationMin} min · +${effectiveCalories} kcal).`
+          : `Завершено: «${workout.title}» (${effectiveDurationMin} мин · +${effectiveCalories} ккал).`
       );
       closeWorkoutPlayer();
     } finally {
@@ -201,8 +220,11 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
     const next = !voiceGuideOn;
     setVoiceGuideOn(next);
     if (next && currentStep) {
-      speakStepCue(true, `${currentStep.name}. ${currentStep.cue} ${currentStep.breathCue}`);
-      notify("Голосовое сопровождение инструктора включено.", "info");
+      speakStepCue(true, `${currentStep.name}. ${currentStep.cue} ${currentStep.breathCue}`, lang);
+      notify(
+        isEn ? "Instructor voice cues enabled." : "Голосовое сопровождение инструктора включено.",
+        "info"
+      );
     } else if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
@@ -248,8 +270,8 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
             <button
               type="button"
               onClick={toggleVoiceCoach}
-              title="Голосовые подсказки инструктора"
-              aria-label="Голосовые подсказки инструктора"
+              title={isEn ? "Instructor voice guidance" : "Голосовые подсказки инструктора"}
+              aria-label={isEn ? "Instructor voice guidance" : "Голосовые подсказки инструктора"}
               className={`h-8 px-2.5 rounded-full text-[11px] font-medium border inline-flex items-center gap-1 transition-colors ${
                 voiceGuideOn
                   ? "bg-[#E7B6B3] text-[#2C1F1A] border-[#E7B6B3]"
@@ -257,12 +279,28 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
               }`}
             >
               <Mic className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{voiceGuideOn ? "Голос вкл" : "Голос"}</span>
+              <span className="hidden sm:inline">
+                {voiceGuideOn
+                  ? isEn
+                    ? "Voice On"
+                    : "Голос вкл"
+                  : isEn
+                    ? "Voice"
+                    : "Голос"}
+              </span>
             </button>
             <button
               type="button"
               onClick={() => setSoundOn((s) => !s)}
-              aria-label={soundOn ? "Выключить гонг" : "Включить гонг"}
+              aria-label={
+                soundOn
+                  ? isEn
+                    ? "Mute chime"
+                    : "Выключить гонг"
+                  : isEn
+                    ? "Enable chime"
+                    : "Включить гонг"
+              }
               className="w-8 h-8 rounded-full bg-[#16100D]/80 border border-white/15 flex items-center justify-center text-[#DBC4BB] hover:text-white"
             >
               {soundOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
@@ -270,7 +308,7 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
             <button
               type="button"
               onClick={handleFullscreen}
-              aria-label="Видео на весь экран"
+              aria-label={isEn ? "Fullscreen video" : "Видео на весь экран"}
               className="w-8 h-8 rounded-full bg-[#16100D]/80 border border-white/15 flex items-center justify-center text-[#DBC4BB] hover:text-white"
             >
               <Maximize2 className="w-3.5 h-3.5" />
@@ -278,7 +316,7 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
             <button
               type="button"
               onClick={closeWorkoutPlayer}
-              aria-label="Закрыть плеер"
+              aria-label={isEn ? "Close workout player" : "Закрыть плеер"}
               className="w-8 h-8 rounded-full bg-[#16100D]/80 border border-white/15 flex items-center justify-center text-[#DBC4BB] hover:text-white"
             >
               <X className="w-4 h-4" />
@@ -294,7 +332,8 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
             {workout.title}
           </h2>
           <p className="text-[11px] sm:text-xs text-[#DBC4BB]/80">
-            {workout.durationMin} мин · {workout.calories} ккал · {workout.equipment}
+            {workout.durationMin} {isEn ? "min" : "мин"} · {workout.calories}{" "}
+            {isEn ? "kcal" : "ккал"} · {workout.equipment}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
@@ -321,7 +360,7 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
                 : "bg-[#16100D]/75 text-[#DBC4BB] border-white/15 hover:border-[#E7B6B3]/40"
             }`}
           >
-            {timerFast ? "10x Демо" : "Таймер 1x"}
+            {timerFast ? (isEn ? "10x Demo" : "10x Демо") : isEn ? "Timer 1x" : "Таймер 1x"}
           </button>
         </div>
       </div>
@@ -338,9 +377,9 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
                   onClick={() => {
                     setStepIndex(i);
                     setRemainingSec(st.durationSec);
-                    speakStepCue(voiceRef.current, `${st.name}. ${st.cue}`);
+                    speakStepCue(voiceRef.current, `${st.name}. ${st.cue}`, lang);
                   }}
-                  aria-label={`Шаг ${i + 1}: ${st.name}`}
+                  aria-label={isEn ? `Step ${i + 1}: ${st.name}` : `Шаг ${i + 1}: ${st.name}`}
                   className="flex-1 h-1.5 rounded-full overflow-hidden bg-white/10"
                 >
                   <div
@@ -383,13 +422,13 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
                   <span className="text-[10px] uppercase tracking-wider text-[#DBC4BB]/70">
-                    Шаг {stepIndex + 1}/{workout.steps.length}
+                    {isEn ? `Step ${stepIndex + 1}/${workout.steps.length}` : `Шаг ${stepIndex + 1}/${workout.steps.length}`}
                   </span>
                   <span className="font-display text-2xl font-light tabular-nums text-[#FAF7F5] mt-0.5">
                     {formatMMSS(remainingSec)}
                   </span>
                   <span className="text-[10px] text-[#E7B6B3]">
-                    {isPlaying ? "Идёт" : "Пауза"}
+                    {isPlaying ? (isEn ? "Active" : "Идёт") : isEn ? "Paused" : "Пауза"}
                   </span>
                 </div>
               </div>
@@ -424,7 +463,7 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
                     setStepIndex(prevIdx);
                     setRemainingSec(workout.steps[prevIdx].durationSec);
                   }}
-                  aria-label="Предыдущий шаг"
+                  aria-label={isEn ? "Previous step" : "Предыдущий шаг"}
                   className="w-10 h-10 rounded-full bg-[#2C1F1A] border border-white/15 flex items-center justify-center text-[#FAF7F5] disabled:opacity-35"
                 >
                   <SkipBack className="w-4 h-4" />
@@ -436,13 +475,15 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
                   className="h-11 px-6 rounded-full bg-[#E7B6B3] hover:bg-[#F1CBC8] text-[#2C1F1A] font-semibold text-sm flex items-center gap-2 shadow-lg"
                 >
                   {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-                  <span>{isPlaying ? "Пауза" : "Продолжить"}</span>
+                  <span>
+                    {isPlaying ? (isEn ? "Pause" : "Пауза") : isEn ? "Resume" : "Продолжить"}
+                  </span>
                 </button>
 
                 <button
                   type="button"
                   onClick={advanceStep}
-                  aria-label="Следующий шаг"
+                  aria-label={isEn ? "Next step" : "Следующий шаг"}
                   className="w-10 h-10 rounded-full bg-[#2C1F1A] border border-white/15 flex items-center justify-center text-[#FAF7F5]"
                 >
                   <SkipForward className="w-4 h-4" />
@@ -459,7 +500,7 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
                 className="w-full sm:w-auto justify-center px-5 py-2.5 rounded-full bg-[#4B362F] hover:bg-[#5E453D] text-xs sm:text-sm font-medium text-[#FAF7F5] flex items-center gap-2"
               >
                 <CheckCircle2 className="w-4 h-4 text-[#E7B6B3]" />
-                <span>Завершить и записать</span>
+                <span>{isEn ? "Complete & Log" : "Завершить и записать"}</span>
               </button>
             </div>
           </>
@@ -470,10 +511,12 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
                 <Sparkles className="w-6 h-6 text-[#E7B6B3]" />
               </div>
               <h3 className="font-display text-2xl font-light text-[#FAF7F5]">
-                Практика завершена
+                {isEn ? "Session Complete" : "Практика завершена"}
               </h3>
               <p className="text-xs sm:text-sm text-[#DBC4BB]/85 mt-1">
-                Сохраните сессию, чтобы обновить Индекс благополучия и серию.
+                {isEn
+                  ? "Save this session to update your Wellness Score and daily streak."
+                  : "Сохраните сессию, чтобы обновить Индекс благополучия и серию."}
               </p>
             </div>
 
@@ -481,22 +524,26 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
               <div className="rounded-2xl bg-[#2C1F1A] p-3.5 border border-white/10 flex items-center gap-3">
                 <Clock className="w-5 h-5 text-[#E7B6B3] shrink-0" />
                 <div>
-                  <p className="text-[11px] text-[#DBC4BB]/70">Время</p>
-                  <p className="text-base font-semibold tabular-nums">{effectiveDurationMin} мин</p>
+                  <p className="text-[11px] text-[#DBC4BB]/70">{isEn ? "Duration" : "Время"}</p>
+                  <p className="text-base font-semibold tabular-nums">
+                    {effectiveDurationMin} {isEn ? "min" : "мин"}
+                  </p>
                 </div>
               </div>
               <div className="rounded-2xl bg-[#2C1F1A] p-3.5 border border-white/10 flex items-center gap-3">
                 <Flame className="w-5 h-5 text-[#E7B6B3] shrink-0" />
                 <div>
-                  <p className="text-[11px] text-[#DBC4BB]/70">Расход</p>
-                  <p className="text-base font-semibold tabular-nums">{effectiveCalories} ккал</p>
+                  <p className="text-[11px] text-[#DBC4BB]/70">{isEn ? "Energy" : "Расход"}</p>
+                  <p className="text-base font-semibold tabular-nums">
+                    {effectiveCalories} {isEn ? "kcal" : "ккал"}
+                  </p>
                 </div>
               </div>
             </div>
 
             <div>
               <span className="block text-xs uppercase tracking-wider text-[#DBC4BB]/80 mb-2">
-                Как ощущается тело?
+                {isEn ? "How does your body feel?" : "Как ощущается тело?"}
               </span>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {(["Энергия", "Спокойствие", "Сила", "Восстановление"] as WorkoutLog["mood"][]).map(
@@ -511,7 +558,7 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
                           : "bg-[#2C1F1A] text-[#DBC4BB] border-white/10"
                       }`}
                     >
-                      {m}
+                      {tMood(m, lang)}
                     </button>
                   )
                 )}
@@ -523,7 +570,7 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
                 htmlFor="workout-notes"
                 className="block text-xs uppercase tracking-wider text-[#DBC4BB]/80 mb-1.5"
               >
-                Заметка в дневник (по желанию)
+                {isEn ? "Session note (optional)" : "Заметка в дневник (по желанию)"}
               </label>
               <textarea
                 id="workout-notes"
@@ -531,7 +578,11 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
                 rows={2}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="Появилась лёгкость в плечах и спине..."
+                placeholder={
+                  isEn
+                    ? "Shoulders and upper back feel light and open..."
+                    : "Появилась лёгкость в плечах и спине..."
+                }
                 className="w-full rounded-2xl bg-[#2C1F1A] border border-white/15 px-4 py-2.5 text-sm text-[#FAF7F5] placeholder:text-[#DBC4BB]/40 focus:outline-none focus:border-[#E7B6B3]"
               />
             </div>
@@ -542,7 +593,7 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
                 onClick={() => setShowCompleteView(false)}
                 className="sm:w-auto px-5 py-3 rounded-full bg-white/10 hover:bg-white/15 text-sm text-[#DBC4BB]"
               >
-                Назад к видео
+                {isEn ? "Back to video" : "Назад к видео"}
               </button>
               <button
                 type="button"
@@ -551,7 +602,15 @@ function WorkoutPlayerContent({ workout }: { workout: Workout }) {
                 className="flex-1 py-3.5 px-6 rounded-full bg-[#E7B6B3] hover:bg-[#F1CBC8] text-[#2C1F1A] font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-60"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>{saving ? "Сохраняем..." : "Сохранить в Мой день"}</span>
+                <span>
+                  {saving
+                    ? isEn
+                      ? "Saving..."
+                      : "Сохраняем..."
+                    : isEn
+                      ? "Save to Today"
+                      : "Сохранить в Мой день"}
+                </span>
               </button>
             </div>
           </div>
@@ -577,7 +636,7 @@ export function WorkoutPlayerModal() {
           exit={{ opacity: 0 }}
           className="fixed inset-0 z-[85] flex items-center justify-center p-2.5 sm:p-6 bg-[#140E0B]/92 backdrop-blur-lg"
         >
-          <WorkoutPlayerContent key={workout.id} workout={workout} />
+          <WorkoutPlayerContent key={workout.id} rawWorkout={workout} />
         </motion.div>
       )}
     </AnimatePresence>

@@ -13,27 +13,54 @@ import {
   UserCheck,
   Compass,
 } from "lucide-react";
-import { addToCart, createBooking } from "@/lib/db";
+import { addToCart, toggleBooking } from "@/lib/db";
 import { ECOSYSTEM_EXPERTS, ECOSYSTEM_RETREATS, ECOSYSTEM_STUDIOS } from "@/lib/db/seed";
+import {
+  localizeAtelierItem,
+  localizeExpert,
+  localizeRetreat,
+  localizeStudio,
+} from "@/lib/i18n/catalog";
 import { useWelchi } from "@/components/providers/WelchiProvider";
 import { WelchiMark, WelchiWordmark } from "@/components/brand/WelchiLogo";
 
 export default function AboutEcosystemPage() {
-  const { atelierItems, bookings, user, openAuthModal, openCartDrawer, notify } = useWelchi();
+  const { lang, atelierItems, bookings, user, openAuthModal, openCartDrawer, notify } = useWelchi();
+  const isEn = lang === "en";
 
   const bookedTargetSet = useMemo(
     () => new Set(bookings.map((b) => `${b.kind}:${b.targetId}`)),
     [bookings]
   );
 
+  const displayShop = useMemo(
+    () => atelierItems.map((it) => localizeAtelierItem(it, lang)),
+    [atelierItems, lang]
+  );
+  const displayRetreats = useMemo(
+    () => ECOSYSTEM_RETREATS.map((r) => localizeRetreat(r, lang)),
+    [lang]
+  );
+  const displayStudios = useMemo(
+    () => ECOSYSTEM_STUDIOS.map((s) => localizeStudio(s, lang)),
+    [lang]
+  );
+  const displayExperts = useMemo(
+    () => ECOSYSTEM_EXPERTS.map((e) => localizeExpert(e, lang)),
+    [lang]
+  );
+
   async function handleAddShop(itemId: string, name: string) {
     if (!user) {
       openAuthModal("login");
-      notify("Войдите, чтобы добавить товары в корзину.", "info");
+      notify(
+        isEn ? "Sign in to add items to your bag." : "Войдите, чтобы добавить товары в корзину.",
+        "info"
+      );
       return;
     }
     await addToCart(user.id, itemId);
-    notify(`Добавлено в корзину: ${name}.`);
+    notify(isEn ? `Added to bag: ${name}.` : `Добавлено в корзину: ${name}.`);
     openCartDrawer();
   }
 
@@ -47,11 +74,27 @@ export default function AboutEcosystemPage() {
   }) {
     if (!user) {
       openAuthModal("login");
-      notify("Войдите, чтобы оформить бронирование.", "info");
+      notify(
+        isEn ? "Sign in to reserve or manage bookings." : "Войдите, чтобы оформить бронирование.",
+        "info"
+      );
       return;
     }
-    const bk = await createBooking({ userId: user.id, ...input });
-    notify(`Бронирование ${bk.id} подтверждено и добавлено в ваш профиль.`);
+    const res = await toggleBooking({ userId: user.id, ...input });
+    if (res.status === "booked") {
+      notify(
+        isEn
+          ? `Booking ${res.booking.id} confirmed and saved to your profile.`
+          : `Бронирование ${res.booking.id} подтверждено и добавлено в ваш профиль.`
+      );
+    } else {
+      notify(
+        isEn
+          ? `Booking canceled for "${input.title}".`
+          : `Бронирование «${input.title}» отменено.`,
+        "info"
+      );
+    }
   }
 
   return (
@@ -62,21 +105,25 @@ export default function AboutEcosystemPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-7 space-y-4">
               <p className="text-xs uppercase tracking-[0.22em] text-[#E7B6B3] flex items-center gap-1.5">
-                <Compass className="w-3.5 h-3.5" /> ПРЕМИАЛЬНАЯ ЭКОСИСТЕМА WELCHI
+                <Compass className="w-3.5 h-3.5" />{" "}
+                {isEn ? "WELCHI LUXURY ECOSYSTEM" : "ПРЕМИАЛЬНАЯ ЭКОСИСТЕМА WELCHI"}
               </p>
               <h1 className="font-display text-3xl sm:text-5xl font-light text-[#F1D5D1] leading-[1.08]">
-                Синтез благополучия и энергии в движении
+                {isEn
+                  ? "A fusion of wellbeing and energy in motion"
+                  : "Синтез благополучия и энергии в движении"}
               </h1>
               <p className="text-sm sm:text-base text-[#DBC4BB]/85 leading-relaxed max-w-2xl">
-                Фирменный магазин Welchi Shop, выездные ретриты на Бали, в Марбелье и Дубае,
-                партнёрские студии реформер-пилатеса и личный консьерж экспертов 1-на-1.
+                {isEn
+                  ? "Signature Welchi Shop accessories, curated wellness retreats in Bali, Marbella, and Dubai, partner Reformer Pilates studios, and private 1-on-1 concierge experts."
+                  : "Фирменный магазин Welchi Shop, выездные ретриты на Бали, в Марбелье и Дубае, партнёрские студии реформер-пилатеса и личный консьерж экспертов 1-на-1."}
               </p>
               <div className="flex flex-wrap gap-2 pt-2">
                 {[
                   ["#shop", "Welchi Shop"],
-                  ["#retreats", "Ретриты"],
-                  ["#studios", "Студии"],
-                  ["#experts", "Эксперты и Консьерж"],
+                  ["#retreats", isEn ? "Retreats" : "Ретриты"],
+                  ["#studios", isEn ? "Studios" : "Студии"],
+                  ["#experts", isEn ? "Experts & Concierge" : "Эксперты и Консьерж"],
                 ].map(([href, label]) => (
                   <a
                     key={href}
@@ -97,17 +144,23 @@ export default function AboutEcosystemPage() {
               <div className="grid grid-cols-5 items-center text-center gap-1 pt-4 border-t border-white/10">
                 <div>
                   <p className="font-display text-sm text-[#E7B6B3]">wel</p>
-                  <p className="text-[10px] text-[#DBC4BB]/75 mt-0.5">благополучие</p>
+                  <p className="text-[10px] text-[#DBC4BB]/75 mt-0.5">
+                    {isEn ? "wellbeing" : "благополучие"}
+                  </p>
                 </div>
                 <span className="text-[#8D7366]">+</span>
                 <div>
                   <p className="font-display text-sm text-[#E7B6B3]">chi</p>
-                  <p className="text-[10px] text-[#DBC4BB]/75 mt-0.5">энергия ци</p>
+                  <p className="text-[10px] text-[#DBC4BB]/75 mt-0.5">
+                    {isEn ? "life energy" : "энергия ци"}
+                  </p>
                 </div>
                 <span className="text-[#8D7366]">=</span>
                 <div>
                   <p className="font-display text-sm text-[#FAF7F5]">welchi</p>
-                  <p className="text-[10px] text-[#DBC4BB]/75 mt-0.5">энергия в движении</p>
+                  <p className="text-[10px] text-[#DBC4BB]/75 mt-0.5">
+                    {isEn ? "energy in motion" : "энергия в движении"}
+                  </p>
                 </div>
               </div>
             </div>
@@ -124,7 +177,7 @@ export default function AboutEcosystemPage() {
                 WELCHI SHOP
               </p>
               <h2 className="font-display text-3xl text-[#2C1F1A] mt-1">
-                Объекты и аксессуары для практики
+                {isEn ? "Studio objects & accessories" : "Объекты и аксессуары для практики"}
               </h2>
             </div>
             <button
@@ -132,12 +185,13 @@ export default function AboutEcosystemPage() {
               onClick={openCartDrawer}
               className="self-start sm:self-auto px-5 py-2.5 rounded-full bg-[#2C1F1A] text-[#FAF7F5] text-xs font-semibold inline-flex items-center gap-2"
             >
-              <ShoppingBag className="w-3.5 h-3.5 text-[#E7B6B3]" /> Открыть корзину (скидка 15%)
+              <ShoppingBag className="w-3.5 h-3.5 text-[#E7B6B3]" />{" "}
+              {isEn ? "Open Bag (15% member perk)" : "Открыть корзину (скидка 15%)"}
             </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {atelierItems.map((item) => (
+            {displayShop.map((item) => (
               <div
                 key={item.id}
                 className="rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] overflow-hidden flex flex-col justify-between shadow-xs"
@@ -157,7 +211,9 @@ export default function AboutEcosystemPage() {
                   </div>
                   <div className="p-5 space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold text-[#8D7366]">{item.category}</span>
+                      <span className="text-[11px] font-semibold text-[#8D7366]">
+                        {item.displayCategory}
+                      </span>
                       <span
                         style={{ backgroundColor: item.swatchHex }}
                         className="w-4 h-4 rounded-full border border-black/15"
@@ -177,7 +233,8 @@ export default function AboutEcosystemPage() {
                     onClick={() => handleAddShop(item.id, item.name)}
                     className="px-4 py-2 rounded-full bg-[#2C1F1A] hover:bg-[#4B362F] text-[#FAF7F5] text-xs font-semibold inline-flex items-center gap-1.5"
                   >
-                    <ShoppingBag className="w-3.5 h-3.5 text-[#E7B6B3]" /> В корзину
+                    <ShoppingBag className="w-3.5 h-3.5 text-[#E7B6B3]" />{" "}
+                    {isEn ? "Add to Bag" : "В корзину"}
                   </button>
                 </div>
               </div>
@@ -185,19 +242,19 @@ export default function AboutEcosystemPage() {
           </div>
         </section>
 
-        {/* 2. WELCHI RETREATS (Bali, Marbella, Dubai) */}
+        {/* 2. WELCHI RETREATS */}
         <section id="retreats" className="scroll-mt-24 space-y-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#8D7366]">
               WELCHI RETREATS
             </p>
             <h2 className="font-display text-3xl text-[#2C1F1A] mt-1">
-              Закрытые ретриты в лучших точках мира
+              {isEn ? "Curated retreats around the world" : "Закрытые ретриты в лучших точках мира"}
             </h2>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {ECOSYSTEM_RETREATS.map((ret) => {
+            {displayRetreats.map((ret) => {
               const booked = bookedTargetSet.has(`retreat:${ret.id}`);
               return (
                 <div
@@ -212,7 +269,7 @@ export default function AboutEcosystemPage() {
                         <MapPin className="w-3.5 h-3.5" /> {ret.location}
                       </span>
                       <span className="absolute top-3.5 right-3.5 px-2.5 py-1 rounded-full bg-[#E7B6B3] text-[#2C1F1A] text-[10px] font-bold">
-                        Осталось {ret.spotsLeft} мест
+                        {isEn ? `${ret.spotsLeft} spots left` : `Осталось ${ret.spotsLeft} мест`}
                       </span>
                     </div>
 
@@ -255,7 +312,15 @@ export default function AboutEcosystemPage() {
                       }`}
                     >
                       {booked && <Check className="w-3.5 h-3.5" />}
-                      <span>{booked ? "Забронировано" : "Забронировать"}</span>
+                      <span>
+                        {booked
+                          ? isEn
+                            ? "Booked (Cancel)"
+                            : "Забронировано"
+                          : isEn
+                            ? "Reserve"
+                            : "Забронировать"}
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -271,12 +336,12 @@ export default function AboutEcosystemPage() {
               <Building2 className="w-3.5 h-3.5" /> WELCHI STUDIO
             </p>
             <h2 className="font-display text-3xl text-[#2C1F1A] mt-1">
-              Партнёрские студии пилатеса и велнеса
+              {isEn ? "Partner Pilates & wellness studios" : "Партнёрские студии пилатеса и велнеса"}
             </h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {ECOSYSTEM_STUDIOS.map((st) => {
+            {displayStudios.map((st) => {
               const booked = bookedTargetSet.has(`studio:${st.id}`);
               return (
                 <div
@@ -290,7 +355,7 @@ export default function AboutEcosystemPage() {
                       <h3 className="font-display text-lg text-[#2C1F1A]">{st.name}</h3>
                       <p className="text-xs text-[#4B362F]">{st.classes}</p>
                       <p className="text-xs text-[#8D7366] pt-1">
-                        Ближайший слот: <strong>{st.nextSlot}</strong>
+                        {isEn ? "Next slot:" : "Ближайший слот:"} <strong>{st.nextSlot}</strong>
                       </p>
                       <p className="text-[11px] text-[#4B362F]">{st.passLabel}</p>
                     </div>
@@ -314,7 +379,13 @@ export default function AboutEcosystemPage() {
                           : "bg-[#2C1F1A] hover:bg-[#4B362F] text-[#FAF7F5]"
                       }`}
                     >
-                      {booked ? "Запись подтверждена ✓" : "Записаться в студию"}
+                      {booked
+                        ? isEn
+                          ? "Confirmed ✓ (Tap to cancel)"
+                          : "Запись подтверждена ✓"
+                        : isEn
+                          ? "Book Studio Pass"
+                          : "Записаться в студию"}
                     </button>
                   </div>
                 </div>
@@ -331,20 +402,20 @@ export default function AboutEcosystemPage() {
                 <UserCheck className="w-3.5 h-3.5" /> WELCHI EXPERTS &amp; CONCIERGE
               </p>
               <h2 className="font-display text-3xl text-[#2C1F1A] mt-1">
-                Персональные консультации 1-на-1
+                {isEn ? "Private 1-on-1 consultations" : "Персональные консультации 1-на-1"}
               </h2>
             </div>
             <Link
               href="/profile"
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2C1F1A] hover:text-[#8D7366]"
             >
-              <span>Мои бронирования в профиле</span>
+              <span>{isEn ? "My bookings in Profile" : "Мои бронирования в профиле"}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {ECOSYSTEM_EXPERTS.map((exp) => {
+            {displayExperts.map((exp) => {
               const booked = bookedTargetSet.has(`expert:${exp.id}`);
               return (
                 <div
@@ -372,7 +443,7 @@ export default function AboutEcosystemPage() {
                         handleBook({
                           kind: "expert",
                           targetId: exp.id,
-                          title: `Сессия 1-на-1: ${exp.name}`,
+                          title: isEn ? `1-on-1 Session: ${exp.name}` : `Сессия 1-на-1: ${exp.name}`,
                           subtitle: exp.role,
                           dateLabel: exp.slot,
                           priceLabel: exp.price,
@@ -384,7 +455,13 @@ export default function AboutEcosystemPage() {
                           : "bg-[#2C1F1A] hover:bg-[#4B362F] text-[#FAF7F5]"
                       }`}
                     >
-                      {booked ? "Забронировано ✓" : "Записаться"}
+                      {booked
+                        ? isEn
+                          ? "Booked ✓"
+                          : "Забронировано ✓"
+                        : isEn
+                          ? "Book Session"
+                          : "Записаться"}
                     </button>
                   </div>
                 </div>

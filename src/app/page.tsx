@@ -25,126 +25,23 @@ import { addToCart, setMembershipTier } from "@/lib/db";
 import { ECOSYSTEM_RETREATS } from "@/lib/db/seed";
 import type { MembershipTier } from "@/lib/db/types";
 import { UI_COPY } from "@/lib/i18n";
+import {
+  localizeAtelierItem,
+  localizeProgram,
+  localizeRetreat,
+  localizeUser,
+} from "@/lib/i18n/catalog";
 import { useWelchi } from "@/components/providers/WelchiProvider";
 import { WelchiMark, WelchiWordmark } from "@/components/brand/WelchiLogo";
 import { InteractivePhonePreview } from "@/components/home/InteractivePhonePreview";
 import { ThreeChiHeroCanvas } from "@/components/three/ThreeChiHeroCanvas";
 
-const PILLARS = [
-  {
-    title: "Пилатес и растяжка",
-    description: "Гибкость, рельеф, здоровая осанка и домашние комплексы для поездок.",
-    href: "/programs",
-    icon: Dumbbell,
-  },
-  {
-    title: "ИИ-сканер питания",
-    description: "Фото блюд для оценки КБЖУ, списки покупок и подсказки в ресторанах.",
-    href: "/nutrition",
-    icon: Leaf,
-  },
-  {
-    title: "Осознанность и сон",
-    description: "3D-дыхание 4-7-8, звуки для сна, трекер настроения и личный дневник.",
-    href: "/mind",
-    icon: Moon,
-  },
-  {
-    title: "ИИ-Коуч 24/7",
-    description: "Голос и чат, разбор недели, адаптация под цикл, усталость и перелёты.",
-    href: "/coach",
-    icon: Sparkles,
-  },
-];
-
-const DIFFERENTIATORS = [
-  {
-    title: "ИИ-анализ осанки (3D)",
-    desc: "Камера и 3D-сетка биомеханики для оценки спины, плеч и техники упражнений.",
-    badge: "Three.js + Камера",
-    icon: ScanLine,
-    action: "posture" as const,
-  },
-  {
-    title: "ИИ-сканер блюд по фото",
-    desc: "Мгновенный расчёт КБЖУ, гликемического отклика и запись в дневник за секунду.",
-    badge: "Умное питание",
-    icon: Camera,
-    href: "/nutrition#scanner",
-  },
-  {
-    title: "Женское здоровье и цикл",
-    desc: "Бережная адаптация тренировок и питания под фазу цикла и ресурс тела.",
-    badge: "Персонализация",
-    icon: HeartPulse,
-    href: "/studio#modes",
-  },
-  {
-    title: "Режим путешествий и отеля",
-    desc: "15-минутные лимфодренажные потоки без инвентаря в любой точке мира.",
-    badge: "Отели и перелёты",
-    icon: Plane,
-    href: "/studio#modes",
-  },
-];
-
-const TIERS: {
-  id: MembershipTier;
-  name: string;
-  price: string;
-  period: string;
-  badge?: string;
-  description: string;
-  features: string[];
-}[] = [
-  {
-    id: "free",
-    name: "Welchi Free",
-    price: "$0",
-    period: "навсегда",
-    description: "Базовые тренировки, трекер привычек и вводные программы.",
-    features: [
-      "Базовая библиотека растяжки и осанки",
-      "Дневник воды, шагов и настроения",
-      "Доступ к открытым челленджам клуба",
-    ],
-  },
-  {
-    id: "plus",
-    name: "Welchi Plus",
-    price: "$14.99",
-    period: "/ мес",
-    badge: "Основная подписка",
-    description: "ИИ-коуч, персональные программы, планы питания и носимые устройства.",
-    features: [
-      "ИИ-коуч с голосом 24/7 и еженедельные обзоры",
-      "ИИ-сканер питания, списки покупок и рестораны",
-      "Синхронизация Apple Watch, Oura, Garmin, WHOOP",
-      "ИИ-анализ осанки и режим путешествий",
-    ],
-  },
-  {
-    id: "elite",
-    name: "Welchi Elite",
-    price: "$49.99",
-    period: "/ мес",
-    badge: "Консьерж",
-    description: "Продвинутая персонализация, премиум-классы и эксклюзивные привилегии.",
-    features: [
-      "Всё из Welchi Plus + доступ в студии-партнёры",
-      "Приоритетная бронь ретритов Бали, Марбелья, Дубай",
-      "Персональный консьерж и живые эксперты 1-на-1",
-      "Закрытые группы поддержки и скидка в Welchi Shop",
-    ],
-  },
-];
-
 const PALETTE_SWATCHES = [
-  { hex: "#2C1F1A", label: "Эспрессо", lightText: true },
-  { hex: "#4B362F", label: "Какао", lightText: true },
-  { hex: "#8D7366", label: "Мокко", lightText: true },
-  { hex: "#DBC4BB", label: "Песок", lightText: false },
-  { hex: "#E7B6B3", label: "Роза", lightText: false },
+  { hex: "#2C1F1A", ru: "Эспрессо", en: "Espresso", lightText: true },
+  { hex: "#4B362F", ru: "Какао", en: "Cocoa", lightText: true },
+  { hex: "#8D7366", ru: "Мокко", en: "Mocha", lightText: true },
+  { hex: "#DBC4BB", ru: "Песок", en: "Sand", lightText: false },
+  { hex: "#E7B6B3", ru: "Роза", en: "Blush", lightText: false },
 ];
 
 export default function HomePage() {
@@ -163,9 +60,184 @@ export default function HomePage() {
     notify,
   } = useWelchi();
 
+  const isEn = lang === "en";
   const copy = UI_COPY[lang];
-  const featuredPrograms = useMemo(() => programs.slice(0, 4), [programs]);
+  const displayUser = user ? localizeUser(user, lang) : null;
+  const featuredPrograms = useMemo(
+    () => programs.slice(0, 4).map((p) => localizeProgram(p, lang)),
+    [programs, lang]
+  );
+  const displayAtelier = useMemo(
+    () => atelierItems.slice(0, 3).map((it) => localizeAtelierItem(it, lang)),
+    [atelierItems, lang]
+  );
   const enrolledIds = useMemo(() => new Set(enrollments.map((e) => e.programId)), [enrollments]);
+
+  const pillars = useMemo(
+    () => [
+      {
+        title: isEn ? "Pilates & Stretching" : "Пилатес и растяжка",
+        description: isEn
+          ? "Flexibility, sculpted tone, healthy posture, and travel-ready home flows."
+          : "Гибкость, рельеф, здоровая осанка и домашние комплексы для поездок.",
+        href: "/programs",
+        icon: Dumbbell,
+      },
+      {
+        title: isEn ? "AI Nutrition Scanner" : "ИИ-сканер питания",
+        description: isEn
+          ? "Photo macro analysis, auto grocery lists, and healthy restaurant picks."
+          : "Фото блюд для оценки КБЖУ, списки покупок и подсказки в ресторанах.",
+        href: "/nutrition",
+        icon: Leaf,
+      },
+      {
+        title: isEn ? "Mind & Deep Sleep" : "Осознанность и сон",
+        description: isEn
+          ? "3D 4-7-8 breathwork, sleep soundscapes, mood tracking, and private journal."
+          : "3D-дыхание 4-7-8, звуки для сна, трекер настроения и личный дневник.",
+        href: "/mind",
+        icon: Moon,
+      },
+      {
+        title: isEn ? "24/7 AI Coach" : "ИИ-Коуч 24/7",
+        description: isEn
+          ? "Voice and chat guidance, weekly reviews, cycle, fatigue, and travel adaptation."
+          : "Голос и чат, разбор недели, адаптация под цикл, усталость и перелёты.",
+        href: "/coach",
+        icon: Sparkles,
+      },
+    ],
+    [isEn]
+  );
+
+  const differentiators = useMemo(
+    () => [
+      {
+        title: isEn ? "3D AI Posture Analysis" : "ИИ-анализ осанки (3D)",
+        desc: isEn
+          ? "Camera and 3D biomechanics grid for spine, shoulder, and exercise form feedback."
+          : "Камера и 3D-сетка биомеханики для оценки спины, плеч и техники упражнений.",
+        badge: isEn ? "3D + Camera" : "3D + Камера",
+        icon: ScanLine,
+        action: "posture" as const,
+      },
+      {
+        title: isEn ? "AI Photo Meal Scanner" : "ИИ-сканер блюд по фото",
+        desc: isEn
+          ? "Instant macro estimates, glycemic guidance, and one-tap diary logging."
+          : "Мгновенный расчёт КБЖУ, гликемического отклика и запись в дневник за секунду.",
+        badge: isEn ? "Smart Nutrition" : "Умное питание",
+        icon: Camera,
+        href: "/nutrition#scanner",
+      },
+      {
+        title: isEn ? "Women's Wellness & Cycle" : "Женское здоровье и цикл",
+        desc: isEn
+          ? "Gentle workout and nutrition adaptation synced to your cycle phase and recovery."
+          : "Бережная адаптация тренировок и питания под фазу цикла и ресурс тела.",
+        badge: isEn ? "Personalization" : "Персонализация",
+        icon: HeartPulse,
+        href: "/studio#modes",
+      },
+      {
+        title: isEn ? "Travel & Hotel Mode" : "Режим путешествий и отеля",
+        desc: isEn
+          ? "15-minute zero-equipment lymphatic flows designed for hotels and flights."
+          : "15-минутные лимфодренажные потоки без инвентаря в любой точке мира.",
+        badge: isEn ? "Hotels & Flights" : "Отели и перелёты",
+        icon: Plane,
+        href: "/studio#modes",
+      },
+    ],
+    [isEn]
+  );
+
+  const tiers: {
+    id: MembershipTier;
+    name: string;
+    price: string;
+    period: string;
+    badge?: string;
+    description: string;
+    features: string[];
+  }[] = useMemo(
+    () => [
+      {
+        id: "free",
+        name: "Welchi Free",
+        price: "$0",
+        period: isEn ? "forever" : "навсегда",
+        description: isEn
+          ? "Essential workouts, daily habit tracking, and introductory flows."
+          : "Базовые тренировки, трекер привычек и вводные программы.",
+        features: isEn
+          ? [
+              "Core stretching and posture video library",
+              "Water, step, and daily mood diary",
+              "Access to open community challenges",
+            ]
+          : [
+              "Базовая библиотека растяжки и осанки",
+              "Дневник воды, шагов и настроения",
+              "Доступ к открытым челленджам клуба",
+            ],
+      },
+      {
+        id: "plus",
+        name: "Welchi Plus",
+        price: "$14.99",
+        period: isEn ? "/ mo" : "/ мес",
+        badge: isEn ? "Most Popular" : "Основная подписка",
+        description: isEn
+          ? "AI coach, adaptive programs, AI nutrition plans, and wearable sync."
+          : "ИИ-коуч, персональные программы, планы питания и носимые устройства.",
+        features: isEn
+          ? [
+              "24/7 voice & chat AI coach with weekly reviews",
+              "AI meal scanner, auto grocery lists & restaurant guide",
+              "Apple Watch, Oura, Garmin & WHOOP sync",
+              "3D AI posture analysis and Travel Mode",
+            ]
+          : [
+              "ИИ-коуч с голосом 24/7 и еженедельные обзоры",
+              "ИИ-сканер питания, списки покупок и рестораны",
+              "Синхронизация Apple Watch, Oura, Garmin, WHOOP",
+              "ИИ-анализ осанки и режим путешествий",
+            ],
+      },
+      {
+        id: "elite",
+        name: "Welchi Elite",
+        price: "$49.99",
+        period: isEn ? "/ mo" : "/ мес",
+        badge: isEn ? "Concierge" : "Консьерж",
+        description: isEn
+          ? "Advanced personalization, partner Pilates studios, and private perks."
+          : "Продвинутая персонализация, премиум-классы и эксклюзивные привилегии.",
+        features: isEn
+          ? [
+              "Everything in Welchi Plus + partner studio access",
+              "Priority booking for Bali, Marbella & Dubai retreats",
+              "Personal concierge and live 1-on-1 human experts",
+              "Private accountability circles & Welchi Shop discount",
+            ]
+          : [
+              "Всё из Welchi Plus + доступ в студии-партнёры",
+              "Приоритетная бронь ретритов Бали, Марбелья, Дубай",
+              "Персональный консьерж и живые эксперты 1-на-1",
+              "Закрытые группы поддержки и скидка в Welchi Shop",
+            ],
+      },
+    ],
+    [isEn]
+  );
+
+  const retreatCities = useMemo(
+    () =>
+      ECOSYSTEM_RETREATS.map((r) => localizeRetreat(r, lang).location.split(",")[0]).join(", "),
+    [lang]
+  );
 
   function handleStartJourney() {
     if (user) {
@@ -178,11 +250,20 @@ export default function HomePage() {
   async function handleSelectTier(tier: MembershipTier, label: string) {
     if (!user) {
       openAuthModal("register");
-      notify("Создайте аккаунт или войдите, чтобы активировать тариф.", "info");
+      notify(
+        isEn
+          ? "Create an account or sign in to activate this plan."
+          : "Создайте аккаунт или войдите, чтобы активировать тариф.",
+        "info"
+      );
       return;
     }
     await setMembershipTier(user.id, tier);
-    notify(`Тариф «${label}» активирован в вашем локальном профиле IndexedDB.`);
+    notify(
+      isEn
+        ? `${label} plan activated in your local IndexedDB profile.`
+        : `Тариф «${label}» активирован в вашем локальном профиле IndexedDB.`
+    );
   }
 
   async function handleQuickAdd(itemId: string, name: string) {
@@ -191,14 +272,14 @@ export default function HomePage() {
       return;
     }
     await addToCart(user.id, itemId);
-    notify(`Добавлено в корзину: ${name}.`);
+    notify(isEn ? `Added to bag: ${name}.` : `Добавлено в корзину: ${name}.`);
     openCartDrawer();
   }
 
   async function handleCopyHex(hex: string) {
     try {
       await navigator.clipboard.writeText(hex);
-      notify(`Цвет ${hex} скопирован.`);
+      notify(isEn ? `Copied color ${hex}.` : `Цвет ${hex} скопирован.`);
     } catch {
       notify(hex, "info");
     }
@@ -211,7 +292,7 @@ export default function HomePage() {
         <div className="absolute inset-0">
           <img
             src="/images/hero-wellness.jpg"
-            alt="welchi студийная атмосфера"
+            alt={isEn ? "welchi studio atmosphere" : "welchi студийная атмосфера"}
             className="w-full h-full object-cover object-[72%_center] sm:object-right opacity-85"
           />
           <div className="absolute inset-0 bg-gradient-to-r from-[#16100D] via-[#16100D]/84 to-[#16100D]/20" />
@@ -262,9 +343,13 @@ export default function HomePage() {
             <div className="mt-7 inline-flex flex-wrap items-center gap-2.5 px-4 py-2 rounded-2xl sm:rounded-full bg-white/8 border border-white/14 backdrop-blur-md">
               <span className="w-2 h-2 rounded-full bg-[#E7B6B3] animate-pulse shrink-0" />
               <span className="text-xs text-[#DBC4BB]">
-                {user
-                  ? `${user.name} · Индекс ${wellnessScore.overall}/100 · Серия ${user.streakDays} дн.`
-                  : "Локальная база IndexedDB готова к работе"}
+                {user && displayUser
+                  ? isEn
+                    ? `${displayUser.name} · Score ${wellnessScore.overall}/100 · ${user.streakDays}-day streak`
+                    : `${displayUser.name} · Индекс ${wellnessScore.overall}/100 · Серия ${user.streakDays} дн.`
+                  : isEn
+                    ? "Local IndexedDB database ready"
+                    : "Локальная база IndexedDB готова к работе"}
               </span>
               <button
                 type="button"
@@ -332,11 +417,11 @@ export default function HomePage() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                {PILLARS.map((pillar, i) => {
+                {pillars.map((pillar, i) => {
                   const Icon = pillar.icon;
                   return (
                     <motion.div
-                      key={pillar.title}
+                      key={pillar.href}
                       initial={{ opacity: 0, y: 16 }}
                       whileInView={{ opacity: 1, y: 0 }}
                       viewport={{ once: true }}
@@ -375,23 +460,23 @@ export default function HomePage() {
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-9">
             <div>
               <p className="text-xs uppercase tracking-[0.22em] text-[#E7B6B3]">
-                ТЕХНОЛОГИИ WELCHI OS
+                {isEn ? "WELCHI OS TECHNOLOGY" : "ТЕХНОЛОГИИ WELCHI OS"}
               </p>
               <h2 className="font-display text-3xl sm:text-4xl font-light mt-1.5">
-                Больше, чем просто фитнес-приложение
+                {isEn ? "More than a fitness app" : "Больше, чем просто фитнес-приложение"}
               </h2>
             </div>
             <Link
               href="/studio"
               className="inline-flex items-center gap-2 text-sm text-[#E7B6B3] hover:text-[#F1CBC8]"
             >
-              <span>Открыть персональный дашборд</span>
+              <span>{isEn ? "Open personal dashboard" : "Открыть персональный дашборд"}</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {DIFFERENTIATORS.map((item) => {
+            {differentiators.map((item) => {
               const Icon = item.icon;
               const inner = (
                 <div className="h-full rounded-3xl bg-[#2A1E1A] hover:bg-[#33241F] border border-white/10 hover:border-[#E7B6B3]/40 p-5 flex flex-col justify-between gap-4 transition-all text-left">
@@ -408,7 +493,7 @@ export default function HomePage() {
                     <p className="text-xs text-[#DBC4BB]/80 leading-relaxed mt-2">{item.desc}</p>
                   </div>
                   <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E7B6B3]">
-                    <span>Попробовать сейчас</span>
+                    <span>{isEn ? "Try now" : "Попробовать сейчас"}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </span>
                 </div>
@@ -477,7 +562,7 @@ export default function HomePage() {
                       <div className="absolute inset-0 bg-gradient-to-t from-[#2C1F1A] via-transparent to-transparent opacity-80" />
                       {isEnrolled && (
                         <span className="absolute top-3 left-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#E7B6B3] text-[#2C1F1A] text-[10px] font-bold">
-                          <Check className="w-3 h-3" /> Активна
+                          <Check className="w-3 h-3" /> {isEn ? "Active" : "Активна"}
                         </span>
                       )}
                     </div>
@@ -500,23 +585,23 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* LUXURY ECOSYSTEM PREVIEW (SCREENSHOT 6) */}
+      {/* LUXURY ECOSYSTEM PREVIEW */}
       <section className="py-14 sm:py-20 bg-[#F5EFEA] border-t border-[#E5D9D1]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-9">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#8D7366]">
-                ЭКОСИСТЕМА WELCHI
+                {isEn ? "WELCHI ECOSYSTEM" : "ЭКОСИСТЕМА WELCHI"}
               </p>
               <h2 className="font-display text-3xl sm:text-4xl text-[#2C1F1A] mt-1.5">
-                Премиальный образ жизни вокруг вас
+                {isEn ? "A luxury wellness lifestyle around you" : "Премиальный образ жизни вокруг вас"}
               </h2>
             </div>
             <Link
               href="/about"
               className="inline-flex items-center gap-2 text-sm font-medium text-[#2C1F1A] hover:text-[#8D7366]"
             >
-              <span>Перейти в Экосистему</span>
+              <span>{isEn ? "Explore Ecosystem" : "Перейти в Экосистему"}</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
@@ -525,25 +610,33 @@ export default function HomePage() {
             {[
               {
                 title: "Welchi Shop",
-                desc: "Каучуковые коврики, пробковые роллеры, термобутылки и одежда для студии.",
+                desc: isEn
+                  ? "Natural rubber mats, cork recovery sets, insulated bottles, and studio essentials."
+                  : "Каучуковые коврики, пробковые роллеры, термобутылки и одежда для студии.",
                 image: "/images/shop-mat-set.jpg",
                 href: "/about#shop",
               },
               {
                 title: "Welchi Retreats",
-                desc: `Авторские велнес-ретриты: ${ECOSYSTEM_RETREATS.map((r) => r.location.split(",")[0]).join(", ")}.`,
+                desc: isEn
+                  ? `Curated wellness escapes in ${retreatCities}.`
+                  : `Авторские велнес-ретриты: ${retreatCities}.`,
                 image: "/images/retreat-bali.jpg",
                 href: "/about#retreats",
               },
               {
                 title: "Welchi Studio",
-                desc: "Доступ в премиальные студии реформер-пилатеса и велнес-клубы партнёров.",
+                desc: isEn
+                  ? "Member access to boutique Reformer Pilates studios and partner wellness clubs."
+                  : "Доступ в премиальные студии реформер-пилатеса и велнес-клубы партнёров.",
                 image: "/images/studio-reformer.jpg",
                 href: "/about#studios",
               },
               {
                 title: "Welchi Experts",
-                desc: "Индивидуальные онлайн-консультации с тренерами, нутрициологами и врачами.",
+                desc: isEn
+                  ? "Private 1-on-1 consultations with coaches, nutritionists, and spine specialists."
+                  : "Индивидуальные онлайн-консультации с тренерами, нутрициологами и врачами.",
                 image: "/images/program-evening-restore.jpg",
                 href: "/about#experts",
               },
@@ -566,7 +659,7 @@ export default function HomePage() {
                     <p className="text-xs text-[#8D7366] leading-relaxed mt-1.5">{card.desc}</p>
                   </div>
                   <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#2C1F1A] group-hover:text-[#8D7366]">
-                    <span>Открыть</span>
+                    <span>{isEn ? "Explore" : "Открыть"}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </span>
                 </div>
@@ -576,7 +669,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* SUBSCRIPTION TIERS (SCREENSHOT 7) */}
+      {/* SUBSCRIPTION TIERS */}
       <section className="py-14 sm:py-20 bg-[#2C1F1A] text-[#FAF7F5]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-10 space-y-2.5">
@@ -586,7 +679,7 @@ export default function HomePage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {TIERS.map((tier) => {
+            {tiers.map((tier) => {
               const isCurrent = user?.tier === tier.id;
               const isHighlighted = tier.id === "plus";
               return (
@@ -663,7 +756,13 @@ export default function HomePage() {
                           : "bg-white/10 hover:bg-white/18 text-[#FAF7F5]"
                     }`}
                   >
-                    {isCurrent ? "Активный тариф" : `Выбрать ${tier.name}`}
+                    {isCurrent
+                      ? isEn
+                        ? "Current Plan"
+                        : "Активный тариф"
+                      : isEn
+                        ? `Choose ${tier.name}`
+                        : `Выбрать ${tier.name}`}
                   </button>
                 </div>
               );
@@ -679,7 +778,7 @@ export default function HomePage() {
             <div className="lg:col-span-5 rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-7 flex flex-col justify-between">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#8D7366] mb-4">
-                  ФИЛОСОФИЯ БРЕНДА
+                  {isEn ? "BRAND IDENTITY" : "ФИЛОСОФИЯ БРЕНДА"}
                 </p>
                 <WelchiWordmark tone="mocha" size="xl" />
                 <p className="text-xs uppercase tracking-[0.28em] text-[#8D7366] mt-2">
@@ -689,24 +788,30 @@ export default function HomePage() {
               <div className="mt-7 pt-5 border-t border-[#ECE2DC] grid grid-cols-5 items-center text-center gap-1">
                 <div>
                   <p className="font-display text-sm font-semibold text-[#2C1F1A]">wel</p>
-                  <p className="text-[10px] text-[#8D7366] mt-0.5">благополучие</p>
+                  <p className="text-[10px] text-[#8D7366] mt-0.5">
+                    {isEn ? "wellbeing" : "благополучие"}
+                  </p>
                 </div>
                 <span className="text-[#8D7366]">+</span>
                 <div>
                   <p className="font-display text-sm font-semibold text-[#2C1F1A]">chi</p>
-                  <p className="text-[10px] text-[#8D7366] mt-0.5">энергия ци</p>
+                  <p className="text-[10px] text-[#8D7366] mt-0.5">
+                    {isEn ? "life energy" : "энергия ци"}
+                  </p>
                 </div>
                 <span className="text-[#8D7366]">=</span>
                 <div>
                   <p className="font-display text-sm font-semibold text-[#2C1F1A]">welchi</p>
-                  <p className="text-[10px] text-[#8D7366] mt-0.5">энергия в движении</p>
+                  <p className="text-[10px] text-[#8D7366] mt-0.5">
+                    {isEn ? "energy in motion" : "энергия в движении"}
+                  </p>
                 </div>
               </div>
             </div>
 
             <div className="lg:col-span-3 rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-7 flex flex-col items-center justify-between text-center">
               <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#8D7366]">
-                МОНОГРАММА
+                {isEn ? "MONOGRAM" : "МОНОГРАММА"}
               </p>
               <div className="my-4">
                 <WelchiMark variant="bare" size={84} />
@@ -720,9 +825,11 @@ export default function HomePage() {
             <div className="lg:col-span-4 rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-7 flex flex-col justify-between">
               <div className="flex items-center justify-between mb-3">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#8D7366]">
-                  ПАЛИТРА
+                  {isEn ? "PALETTE" : "ПАЛИТРА"}
                 </p>
-                <span className="text-[11px] text-[#8D7366]">Нажмите для копирования</span>
+                <span className="text-[11px] text-[#8D7366]">
+                  {isEn ? "Tap to copy" : "Нажмите для копирования"}
+                </span>
               </div>
               <div className="grid grid-cols-5 gap-2">
                 {PALETTE_SWATCHES.map((sw) => (
@@ -731,6 +838,7 @@ export default function HomePage() {
                     type="button"
                     onClick={() => handleCopyHex(sw.hex)}
                     style={{ backgroundColor: sw.hex }}
+                    aria-label={isEn ? `Copy ${sw.en} ${sw.hex}` : `Копировать ${sw.ru} ${sw.hex}`}
                     className="group h-20 rounded-2xl flex flex-col items-center justify-end p-1.5 hover:scale-[1.04] transition-transform"
                   >
                     <Copy
@@ -749,9 +857,11 @@ export default function HomePage() {
                 ))}
               </div>
               <div className="mt-4 pt-4 border-t border-[#ECE2DC] flex items-center justify-between gap-3">
-                <span className="font-display text-2xl text-[#2C1F1A]">Аа</span>
+                <span className="font-display text-2xl text-[#2C1F1A]">{isEn ? "Aa" : "Аа"}</span>
                 <p className="text-xs text-[#8D7366]">
-                  Мягкая скруглённая кириллица и плавная графика для мобильного комфорта.
+                  {isEn
+                    ? "Soft rounded typography and warm calm contrast designed for mobile flow."
+                    : "Мягкая скруглённая кириллица и плавная графика для мобильного комфорта."}
                 </p>
               </div>
             </div>
@@ -759,7 +869,7 @@ export default function HomePage() {
 
           {/* Compact Quick-Add Shop Row */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {atelierItems.slice(0, 3).map((item) => (
+            {displayAtelier.map((item) => (
               <div
                 key={item.id}
                 className="rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-4 flex items-center gap-4"
@@ -781,7 +891,8 @@ export default function HomePage() {
                       onClick={() => handleQuickAdd(item.id, item.name)}
                       className="px-3 py-1.5 rounded-full bg-[#2C1F1A] hover:bg-[#4B362F] text-[#FAF7F5] text-[11px] font-semibold inline-flex items-center gap-1"
                     >
-                      <ShoppingBag className="w-3 h-3 text-[#E7B6B3]" /> В корзину
+                      <ShoppingBag className="w-3 h-3 text-[#E7B6B3]" />
+                      {isEn ? "Add" : "В корзину"}
                     </button>
                   </div>
                 </div>

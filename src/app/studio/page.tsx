@@ -43,51 +43,41 @@ import {
 } from "@/lib/db";
 import { daysAgoDate } from "@/lib/db/seed";
 import type { CyclePhase, DailyCheckin } from "@/lib/db/types";
+import {
+  localizeScheduleItem,
+  localizeUser,
+  localizeWorkout,
+  localizeWorkoutLog,
+  tCyclePhase,
+  tFocusTag,
+  tMood,
+} from "@/lib/i18n/catalog";
 import { useWelchi } from "@/components/providers/WelchiProvider";
 import { ThreeWellnessOrb } from "@/components/three/ThreeWellnessOrb";
 
 const ALL_FOCUS_TAGS = ["Мобильность", "Ягодицы", "Осанка", "Кор", "Восстановление", "Сон"];
 const MOOD_OPTIONS: DailyCheckin["mood"][] = ["Сияние", "Баланс", "Спокойствие", "Усталость"];
+const CYCLE_IDS: CyclePhase[] = ["menstrual", "follicular", "ovulation", "luteal"];
 
 const WEARABLES = [
-  { id: "apple_watch", name: "Apple Watch", metric: "Пульс, шаги, кольца" },
-  { id: "oura", name: "Oura Ring", metric: "Сон, HRV, ресурс" },
-  { id: "garmin", name: "Garmin", metric: "Тренировки, стресс" },
-  { id: "whoop", name: "WHOOP", metric: "Нагрузка и восстановление" },
+  { id: "apple_watch", name: "Apple Watch", ru: "Пульс, шаги, кольца", en: "Heart rate, steps, rings" },
+  { id: "oura", name: "Oura Ring", ru: "Сон, HRV, ресурс", en: "Sleep, HRV, readiness" },
+  { id: "garmin", name: "Garmin", ru: "Тренировки, стресс", en: "Workouts, body battery" },
+  { id: "whoop", name: "WHOOP", ru: "Нагрузка и восстановление", en: "Strain & recovery" },
 ];
 
-const CYCLE_PHASES: { id: CyclePhase; label: string; tip: string }[] = [
-  {
-    id: "menstrual",
-    label: "Менструальная",
-    tip: "Приоритет: мягкая растяжка, тепло, железо и отдых без высокой нагрузки.",
-  },
-  {
-    id: "follicular",
-    label: "Фолликулярная",
-    tip: "Рост эстрогена и энергии: отличное время для пилатеса и прогресса в силе.",
-  },
-  {
-    id: "ovulation",
-    label: "Овуляция",
-    tip: "Пик ресурса: смело выбирайте «Силу и Рельеф» с гирей и активный темп.",
-  },
-  {
-    id: "luteal",
-    label: "Лютеиновая",
-    tip: "Фокус на осанку, магний, сложные углеводы и раннее восстановление.",
-  },
-];
-
-function formatSleep(hours: number) {
+function formatSleep(hours: number, isEn: boolean) {
   const h = Math.floor(hours);
   const m = Math.round((hours - h) * 60);
-  return `${h}ч ${String(m).padStart(2, "0")}м`;
+  return isEn
+    ? `${h}h ${String(m).padStart(2, "0")}m`
+    : `${h}ч ${String(m).padStart(2, "0")}м`;
 }
 
 export default function StudioPage() {
   const {
     isReady,
+    lang,
     user,
     workouts,
     workoutLogs,
@@ -102,6 +92,7 @@ export default function StudioPage() {
     notify,
   } = useWelchi();
 
+  const isEn = lang === "en";
   const [newTime, setNewTime] = useState("18:30");
   const [newTitle, setNewTitle] = useState("");
   const [scoreBreakdownOpen, setScoreBreakdownOpen] = useState(false);
@@ -128,7 +119,7 @@ export default function StudioPage() {
       const dateStr = daysAgoDate(offset);
       const d = new Date();
       d.setDate(d.getDate() - offset);
-      const label = d.toLocaleDateString("ru-RU", { weekday: "short" });
+      const label = d.toLocaleDateString(isEn ? "en-US" : "ru-RU", { weekday: "short" });
       const minutes = workoutLogs
         .filter((l) => l.date === dateStr)
         .reduce((sum, l) => sum + l.durationMin, 0);
@@ -136,9 +127,9 @@ export default function StudioPage() {
     });
     const maxMin = Math.max(30, ...days.map((d) => d.minutes));
     return days.map((d) => ({ ...d, heightPct: Math.round((d.minutes / maxMin) * 100) }));
-  }, [isReady, workoutLogs]);
+  }, [isReady, isEn, workoutLogs]);
 
-  const adaptiveWorkout = useMemo(() => {
+  const rawAdaptiveWorkout = useMemo(() => {
     if (!user) return workouts[0];
     if (user.travelMode) {
       return workouts.find((w) => w.id === "wk-hotel-reset") ?? workouts[0];
@@ -151,6 +142,21 @@ export default function StudioPage() {
     }
     return workouts.find((w) => w.id === "wk-morning-sculpt") ?? workouts[0];
   }, [user, workouts]);
+
+  const adaptiveWorkout = useMemo(
+    () => (rawAdaptiveWorkout ? localizeWorkout(rawAdaptiveWorkout, lang) : undefined),
+    [rawAdaptiveWorkout, lang]
+  );
+
+  const displaySchedule = useMemo(
+    () => scheduleItems.map((it) => localizeScheduleItem(it, lang)),
+    [scheduleItems, lang]
+  );
+
+  const displayWorkoutLogs = useMemo(
+    () => workoutLogs.slice(0, 6).map((l) => localizeWorkoutLog(l, lang)),
+    [workoutLogs, lang]
+  );
 
   if (!isReady) {
     return (
@@ -168,13 +174,16 @@ export default function StudioPage() {
             <UserCheck className="w-7 h-7 text-[#E7B6B3]" />
           </div>
           <div>
-            <p className="text-xs uppercase tracking-[0.2em] text-[#E7B6B3]">МОЙ ДЕНЬ · WELCHI OS</p>
+            <p className="text-xs uppercase tracking-[0.2em] text-[#E7B6B3]">
+              {isEn ? "TODAY · WELCHI OS" : "МОЙ ДЕНЬ · WELCHI OS"}
+            </p>
             <h1 className="font-display text-3xl font-light mt-2">
-              Ваш персональный центр здоровья
+              {isEn ? "Your personal wellness hub" : "Ваш персональный центр здоровья"}
             </h1>
             <p className="text-sm text-[#DBC4BB]/85 mt-2 leading-relaxed">
-              Войдите или создайте локальный профиль, чтобы отслеживать Индекс благополучия, сон,
-              шаги, цикл, носимые устройства и расписание.
+              {isEn
+                ? "Sign in or create a local profile to track your Wellness Score, sleep, steps, cycle phase, wearables, and daily schedule."
+                : "Войдите или создайте локальный профиль, чтобы отслеживать Индекс благополучия, сон, шаги, цикл, носимые устройства и расписание."}
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-3">
@@ -183,31 +192,40 @@ export default function StudioPage() {
               onClick={() => openAuthModal("login")}
               className="flex-1 py-3.5 px-6 rounded-full bg-[#E7B6B3] hover:bg-[#F1CBC8] text-[#2C1F1A] font-semibold text-sm"
             >
-              Войти
+              {isEn ? "Sign In" : "Войти"}
             </button>
             <button
               type="button"
               onClick={() => openAuthModal("register")}
               className="flex-1 py-3.5 px-6 rounded-full bg-white/10 hover:bg-white/15 text-[#FAF7F5] font-medium text-sm"
             >
-              Регистрация
+              {isEn ? "Register" : "Регистрация"}
             </button>
           </div>
           <button
             type="button"
             onClick={async () => {
               const res = await quickLoginDemo("eva@welchi.app");
-              if (res.ok) notify("Вы вошли как Ева Линдквист (демо).");
+              if (res.ok) {
+                notify(
+                  isEn
+                    ? "Signed in as Eva Lindqvist (demo)."
+                    : "Вы вошли как Ева Линдквист (демо)."
+                );
+              }
             }}
             className="text-xs text-[#E7B6B3] hover:underline"
           >
-            Или открыть сразу профиль Евы Линдквист (демо)
+            {isEn
+              ? "Or open Eva Lindqvist's demo profile instantly"
+              : "Или открыть сразу профиль Евы Линдквист (демо)"}
           </button>
         </div>
       </div>
     );
   }
 
+  const displayUser = localizeUser(user, lang);
   const waterMl = todayCheckin?.waterMl ?? 1500;
   const waterPct = Math.min(100, Math.round((waterMl / Math.max(1, user.dailyWaterTargetMl)) * 100));
   const steps = todayCheckin?.steps ?? 6240;
@@ -215,7 +233,7 @@ export default function StudioPage() {
   const sleepHours = todayCheckin?.sleepHours ?? 8.2;
   const mood = todayCheckin?.mood ?? "Баланс";
   const activeFocus = todayCheckin?.focusTags ?? ["Мобильность", "Ягодицы", "Осанка"];
-  const activePhaseMeta = CYCLE_PHASES.find((c) => c.id === user.cyclePhase) ?? CYCLE_PHASES[1];
+  const activePhaseMeta = tCyclePhase(user.cyclePhase, lang);
 
   async function handleAddSchedule(e: React.FormEvent) {
     e.preventDefault();
@@ -224,22 +242,33 @@ export default function StudioPage() {
       userId: user.id,
       time: newTime,
       title: newTitle,
-      category: "Ритуал",
+      category: isEn ? "Ritual" : "Ритуал",
       durationMin: 20,
     });
     setNewTitle("");
-    notify("Событие добавлено в Умное расписание.");
+    notify(
+      isEn
+        ? "Event added to your Smart Schedule."
+        : "Событие добавлено в Умное расписание."
+    );
   }
 
   async function handleSyncRecovery() {
     if (!user || syncingSensors) return;
     setSyncingSensors(true);
     setTimeout(async () => {
-      const nextRecovery = Math.min(96, Math.max(74, Math.round(70 + sleepHours * 1.6)));
+      const nextRecovery = Math.min(
+        98,
+        Math.max(70, Math.round(58 + sleepHours * 1.8 + (user.hrvMs - 56) * 0.9))
+      );
       await upsertTodayCheckin(user.id, { recoveryScore: nextRecovery });
       setSyncingSensors(false);
-      notify(`Биометрия обновлена: ресурс ${nextRecovery}%, пульс покоя ${user.restingHr} уд/м.`);
-    }, 600);
+      notify(
+        isEn
+          ? `Biometrics synced: recovery ${nextRecovery}%, resting HR ${user.restingHr} bpm.`
+          : `Биометрия обновлена: ресурс ${nextRecovery}%, пульс покоя ${user.restingHr} уд/м.`
+      );
+    }, 500);
   }
 
   return (
@@ -252,26 +281,32 @@ export default function StudioPage() {
             <div className="lg:col-span-7 space-y-5 min-w-0">
               <div className="space-y-3">
                 <p className="text-[11px] uppercase tracking-[0.22em] text-[#E7B6B3]">
-                  ВАШ ЕЖЕДНЕВНЫЙ ВЕЛНЕС
+                  {isEn ? "YOUR DAILY WELLNESS" : "ВАШ ЕЖЕДНЕВНЫЙ ВЕЛНЕС"}
                 </p>
                 <h1 className="font-display text-3xl sm:text-5xl font-light leading-tight">
-                  Доброе утро, {user.name.split(" ")[0]}.
+                  {isEn
+                    ? `Good morning, ${displayUser.firstName}.`
+                    : `Доброе утро, ${displayUser.firstName}.`}
                 </h1>
-                <p className="text-sm text-[#DBC4BB]/80">Уделите время себе сегодня.</p>
+                <p className="text-sm text-[#DBC4BB]/80">
+                  {isEn ? "Let's make time for yourself today." : "Уделите время себе сегодня."}
+                </p>
 
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <span className="px-3.5 py-2 rounded-full bg-white/8 border border-white/10 inline-flex items-center gap-2 text-xs whitespace-nowrap">
                     <Flame className="w-4 h-4 text-[#E7B6B3] shrink-0" />
-                    <span className="font-semibold tabular-nums">{user.streakDays} дн. серия</span>
+                    <span className="font-semibold tabular-nums">
+                      {isEn ? `${user.streakDays}-day streak` : `${user.streakDays} дн. серия`}
+                    </span>
                   </span>
                   <button
                     type="button"
                     onClick={openPostureModal}
-                    aria-label="Запустить 3D-анализ осанки"
+                    aria-label={isEn ? "Launch 3D Posture Analysis" : "Запустить 3D-анализ осанки"}
                     className="px-3.5 py-2 rounded-full bg-[#E7B6B3]/18 hover:bg-[#E7B6B3]/28 border border-[#E7B6B3]/35 text-xs font-medium text-[#E7B6B3] inline-flex items-center gap-1.5 whitespace-nowrap"
                   >
                     <ScanLine className="w-4 h-4 shrink-0" />
-                    <span>3D-осанка</span>
+                    <span>{isEn ? "3D Posture" : "3D-осанка"}</span>
                   </button>
                 </div>
               </div>
@@ -280,7 +315,9 @@ export default function StudioPage() {
               <div className="rounded-3xl bg-white/5 border border-white/10 p-4 sm:p-6 overflow-hidden">
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-xs text-[#DBC4BB]/80">Индекс благополучия</p>
+                    <p className="text-xs text-[#DBC4BB]/80">
+                      {isEn ? "Wellness Score" : "Индекс благополучия"}
+                    </p>
                     <div className="flex items-baseline gap-1.5 mt-1 whitespace-nowrap">
                       <span className="font-display text-4xl sm:text-6xl font-light text-[#E7B6B3] tabular-nums">
                         {wellnessScore.overall}
@@ -288,14 +325,24 @@ export default function StudioPage() {
                       <span className="text-sm sm:text-base text-[#DBC4BB]/70">/ 100</span>
                     </div>
                     <p className="text-xs sm:text-sm text-[#DBC4BB]/85 mt-1 leading-snug">
-                      Вы формируете отличные привычки.
+                      {isEn
+                        ? "You are building great daily habits."
+                        : "Вы формируете отличные привычки."}
                     </p>
                     <button
                       type="button"
                       onClick={() => setScoreBreakdownOpen((v) => !v)}
                       className="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-[#E7B6B3] hover:text-white underline underline-offset-4 whitespace-nowrap"
                     >
-                      <span>{scoreBreakdownOpen ? "Скрыть детали" : "Разбор 6 показателей"}</span>
+                      <span>
+                        {scoreBreakdownOpen
+                          ? isEn
+                            ? "Hide breakdown"
+                            : "Скрыть детали"
+                          : isEn
+                            ? "6-metric breakdown"
+                            : "Разбор 6 показателей"}
+                      </span>
                       <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                     </button>
                   </div>
@@ -315,12 +362,12 @@ export default function StudioPage() {
                 {scoreBreakdownOpen && (
                   <div className="mt-5 pt-4 border-t border-white/10 grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
                     {[
-                      ["Сон", wellnessScore.sleepScore],
-                      ["Движение", wellnessScore.movementScore],
-                      ["Питание", wellnessScore.nutritionScore],
-                      ["Ресурс", wellnessScore.recoveryScore],
-                      ["Стресс", wellnessScore.stressScore],
-                      ["Ритм", wellnessScore.consistencyScore],
+                      [isEn ? "Sleep" : "Сон", wellnessScore.sleepScore],
+                      [isEn ? "Movement" : "Движение", wellnessScore.movementScore],
+                      [isEn ? "Nutrition" : "Питание", wellnessScore.nutritionScore],
+                      [isEn ? "Recovery" : "Ресурс", wellnessScore.recoveryScore],
+                      [isEn ? "Stress" : "Стресс", wellnessScore.stressScore],
+                      [isEn ? "Consistency" : "Ритм", wellnessScore.consistencyScore],
                     ].map(([label, val]) => (
                       <div key={label as string} className="rounded-2xl bg-[#1D1512] p-3 min-w-0">
                         <div className="flex items-center justify-between gap-2 text-[#DBC4BB] mb-1.5">
@@ -341,7 +388,7 @@ export default function StudioPage() {
                 )}
               </div>
 
-              {/* 3 Clean Symmetrical Metric Tiles (Tap to adjust smoothly in the bar below!) */}
+              {/* 3 Symmetrical Metric Tiles + Dedicated Quick Control Bar */}
               <div className="space-y-3">
                 <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
                   <button
@@ -355,9 +402,11 @@ export default function StudioPage() {
                   >
                     <Moon className="w-4 h-4 text-[#E7B6B3] mb-2" />
                     <p className="font-display text-base sm:text-2xl tabular-nums whitespace-nowrap">
-                      {formatSleep(sleepHours)}
+                      {formatSleep(sleepHours, isEn)}
                     </p>
-                    <p className="text-[11px] text-[#DBC4BB]/80 mt-0.5 truncate">Сон</p>
+                    <p className="text-[11px] text-[#DBC4BB]/80 mt-0.5 truncate">
+                      {isEn ? "Sleep" : "Сон"}
+                    </p>
                   </button>
 
                   <button
@@ -373,7 +422,9 @@ export default function StudioPage() {
                     <p className="font-display text-base sm:text-2xl tabular-nums whitespace-nowrap">
                       {recovery}%
                     </p>
-                    <p className="text-[11px] text-[#DBC4BB]/80 mt-0.5 truncate">Ресурс</p>
+                    <p className="text-[11px] text-[#DBC4BB]/80 mt-0.5 truncate">
+                      {isEn ? "Recovery" : "Ресурс"}
+                    </p>
                   </button>
 
                   <button
@@ -387,43 +438,55 @@ export default function StudioPage() {
                   >
                     <Footprints className="w-4 h-4 text-[#E7B6B3] mb-2" />
                     <p className="font-display text-base sm:text-2xl tabular-nums whitespace-nowrap">
-                      {steps.toLocaleString("ru-RU")}
+                      {steps.toLocaleString(isEn ? "en-US" : "ru-RU")}
                     </p>
-                    <p className="text-[11px] text-[#DBC4BB]/80 mt-0.5 truncate">Движение</p>
+                    <p className="text-[11px] text-[#DBC4BB]/80 mt-0.5 truncate">
+                      {isEn ? "Movement" : "Движение"}
+                    </p>
                   </button>
                 </div>
 
-                {/* Spacious 44px Touch-Friendly Quick Control Bar for Selected Metric */}
+                {/* Touch-Friendly Quick Control Bar for Selected Metric */}
                 <div className="rounded-2xl bg-[#201612] border border-white/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
                   {activeMetric === "sleep" && (
                     <>
                       <span className="text-xs text-[#DBC4BB]">
-                        Длительность сна: <strong className="text-white">{formatSleep(sleepHours)}</strong>
+                        {isEn ? "Sleep duration:" : "Длительность сна:"}{" "}
+                        <strong className="text-white">{formatSleep(sleepHours, isEn)}</strong>
                       </span>
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
-                          aria-label="Уменьшить сон на 30 минут"
+                          aria-label={isEn ? "Decrease sleep by 30 minutes" : "Уменьшить сон на 30 минут"}
                           onClick={async () => {
                             const next = Math.max(4, Number((sleepHours - 0.5).toFixed(1)));
                             await upsertTodayCheckin(user.id, { sleepHours: next });
-                            notify(`Сон обновлён: ${formatSleep(next)}.`, "info");
+                            notify(
+                              isEn
+                                ? `Sleep updated: ${formatSleep(next, true)}.`
+                                : `Сон обновлён: ${formatSleep(next, false)}.`,
+                              "info"
+                            );
                           }}
                           className="h-9 px-3.5 rounded-full bg-white/10 hover:bg-white/18 text-xs font-semibold text-[#FAF7F5] inline-flex items-center gap-1"
                         >
-                          <Minus className="w-3.5 h-3.5" /> 30 мин
+                          <Minus className="w-3.5 h-3.5" /> {isEn ? "30 min" : "30 мин"}
                         </button>
                         <button
                           type="button"
-                          aria-label="Увеличить сон на 30 минут"
+                          aria-label={isEn ? "Increase sleep by 30 minutes" : "Увеличить сон на 30 минут"}
                           onClick={async () => {
                             const next = Math.min(12, Number((sleepHours + 0.5).toFixed(1)));
                             await upsertTodayCheckin(user.id, { sleepHours: next });
-                            notify(`Сон обновлён: ${formatSleep(next)}.`);
+                            notify(
+                              isEn
+                                ? `Sleep updated: ${formatSleep(next, true)}.`
+                                : `Сон обновлён: ${formatSleep(next, false)}.`
+                            );
                           }}
                           className="h-9 px-3.5 rounded-full bg-[#E7B6B3] hover:bg-[#F1CBC8] text-xs font-semibold text-[#2C1F1A] inline-flex items-center gap-1"
                         >
-                          <Plus className="w-3.5 h-3.5" /> 30 мин
+                          <Plus className="w-3.5 h-3.5" /> {isEn ? "30 min" : "30 мин"}
                         </button>
                       </div>
                     </>
@@ -432,8 +495,14 @@ export default function StudioPage() {
                   {activeMetric === "recovery" && (
                     <>
                       <span className="text-xs text-[#DBC4BB]">
-                        Пульс покоя <strong className="text-white">{user.restingHr} уд/м</strong> ·
-                        HRV <strong className="text-white">{user.hrvMs} мс</strong>
+                        {isEn ? "Resting HR" : "Пульс покоя"}{" "}
+                        <strong className="text-white">
+                          {user.restingHr} {isEn ? "bpm" : "уд/м"}
+                        </strong>{" "}
+                        · HRV{" "}
+                        <strong className="text-white">
+                          {user.hrvMs} {isEn ? "ms" : "мс"}
+                        </strong>
                       </span>
                       <button
                         type="button"
@@ -442,7 +511,15 @@ export default function StudioPage() {
                         className="h-9 px-4 rounded-full bg-[#E7B6B3] hover:bg-[#F1CBC8] text-xs font-semibold text-[#2C1F1A] inline-flex items-center gap-1.5 disabled:opacity-60"
                       >
                         <RefreshCw className={`w-3.5 h-3.5 ${syncingSensors ? "animate-spin" : ""}`} />
-                        <span>{syncingSensors ? "Синхронизация..." : "Обновить ресурс"}</span>
+                        <span>
+                          {syncingSensors
+                            ? isEn
+                              ? "Syncing..."
+                              : "Синхронизация..."
+                            : isEn
+                              ? "Sync Recovery"
+                              : "Обновить ресурс"}
+                        </span>
                       </button>
                     </>
                   )}
@@ -450,10 +527,10 @@ export default function StudioPage() {
                   {activeMetric === "steps" && (
                     <>
                       <span className="text-xs text-[#DBC4BB]">
-                        Цель шагов:{" "}
+                        {isEn ? "Daily step goal:" : "Цель шагов:"}{" "}
                         <strong className="text-white tabular-nums">
-                          {steps.toLocaleString("ru-RU")} /{" "}
-                          {user.dailyStepsTarget.toLocaleString("ru-RU")}
+                          {steps.toLocaleString(isEn ? "en-US" : "ru-RU")} /{" "}
+                          {user.dailyStepsTarget.toLocaleString(isEn ? "en-US" : "ru-RU")}
                         </strong>
                       </span>
                       <div className="flex items-center gap-2">
@@ -461,7 +538,12 @@ export default function StudioPage() {
                           type="button"
                           onClick={async () => {
                             const next = await addSteps(user.id, -500);
-                            notify(`Шаги: ${next.toLocaleString("ru-RU")}.`, "info");
+                            notify(
+                              isEn
+                                ? `Steps: ${next.toLocaleString("en-US")}.`
+                                : `Шаги: ${next.toLocaleString("ru-RU")}.`,
+                              "info"
+                            );
                           }}
                           className="h-9 px-3 rounded-full bg-white/10 hover:bg-white/18 text-xs font-semibold text-[#FAF7F5]"
                         >
@@ -471,11 +553,15 @@ export default function StudioPage() {
                           type="button"
                           onClick={async () => {
                             const next = await addSteps(user.id, 1000);
-                            notify(`+1 000 шагов (всего ${next.toLocaleString("ru-RU")}).`);
+                            notify(
+                              isEn
+                                ? `+1,000 steps (${next.toLocaleString("en-US")} total).`
+                                : `+1 000 шагов (всего ${next.toLocaleString("ru-RU")}).`
+                            );
                           }}
                           className="h-9 px-4 rounded-full bg-[#E7B6B3] hover:bg-[#F1CBC8] text-xs font-semibold text-[#2C1F1A]"
                         >
-                          +1 000 шагов
+                          {isEn ? "+1,000 steps" : "+1 000 шагов"}
                         </button>
                       </div>
                     </>
@@ -488,20 +574,25 @@ export default function StudioPage() {
             <div className="lg:col-span-5 space-y-3 min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-display text-lg sm:text-xl text-[#FAF7F5]">
-                  Ваш персональный план
+                  {isEn ? "Your personalized plan" : "Ваш персональный план"}
                 </h2>
                 <span className="text-[10px] sm:text-[11px] px-2.5 py-1 rounded-full bg-[#E7B6B3]/20 text-[#E7B6B3] whitespace-nowrap shrink-0">
                   {user.travelMode
-                    ? "Режим путешествий"
+                    ? isEn
+                      ? "Travel Mode"
+                      : "Режим путешествий"
                     : user.recoveryMode
-                      ? "Восстановление"
-                      : "Адаптировано ИИ"}
+                      ? isEn
+                        ? "Recovery Mode"
+                        : "Восстановление"
+                      : isEn
+                        ? "AI Adapted"
+                        : "Адаптировано ИИ"}
                 </span>
               </div>
 
               {adaptiveWorkout && (
                 <div className="rounded-[2rem] overflow-hidden border border-white/12 bg-[#231915] shadow-2xl">
-                  {/* Live Auto-Playing Instructor Video Viewport */}
                   <div className="relative aspect-video bg-black overflow-hidden">
                     <video
                       key={adaptiveWorkout.videoUrl}
@@ -515,19 +606,20 @@ export default function StudioPage() {
                     />
                     <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#231915]/70 via-transparent to-[#16100D]/30" />
                     <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#16100D]/80 backdrop-blur-md border border-[#E7B6B3]/35 text-[10px] font-semibold text-[#E7B6B3] inline-flex items-center gap-1.5">
-                      <Video className="w-3 h-3" /> HD Видео · {adaptiveWorkout.coachName}
+                      <Video className="w-3 h-3" /> {isEn ? "HD Video" : "HD Видео"} ·{" "}
+                      {adaptiveWorkout.coachName}
                     </span>
                   </div>
 
-                  {/* Clean Dedicated Info + CTA Footer (Zero overlap over video!) */}
                   <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
                     <div className="min-w-0">
                       <p className="font-display text-lg sm:text-xl text-[#FAF7F5] leading-snug">
                         {adaptiveWorkout.title}
                       </p>
                       <p className="text-xs text-[#DBC4BB]/80 mt-1">
-                        {adaptiveWorkout.category} · {adaptiveWorkout.durationMin} мин ·{" "}
-                        {adaptiveWorkout.calories} ккал
+                        {adaptiveWorkout.displayCategory} · {adaptiveWorkout.durationMin}{" "}
+                        {isEn ? "min" : "мин"} · {adaptiveWorkout.calories}{" "}
+                        {isEn ? "kcal" : "ккал"}
                       </p>
                     </div>
                     <button
@@ -536,7 +628,7 @@ export default function StudioPage() {
                       className="w-full sm:w-auto justify-center px-6 py-3 rounded-full bg-[#E7B6B3] hover:bg-[#F1CBC8] text-[#2C1F1A] text-xs font-bold inline-flex items-center gap-2 shrink-0 shadow-lg"
                     >
                       <Play className="w-3.5 h-3.5 fill-[#2C1F1A]" />
-                      <span>Смотреть и начать</span>
+                      <span>{isEn ? "Watch & Start" : "Смотреть и начать"}</span>
                     </button>
                   </div>
                 </div>
@@ -553,10 +645,10 @@ export default function StudioPage() {
           <div className="lg:col-span-5 rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-5 sm:p-6 space-y-4 overflow-hidden">
             <div>
               <p className="text-xs font-semibold uppercase tracking-widest text-[#8D7366]">
-                АДАПТИВНЫЕ РЕЖИМЫ
+                {isEn ? "ADAPTIVE MODES" : "АДАПТИВНЫЕ РЕЖИМЫ"}
               </p>
               <h2 className="font-display text-xl text-[#2C1F1A] mt-0.5">
-                Подстройка под ритм жизни
+                {isEn ? "Adapted to your rhythm" : "Подстройка под ритм жизни"}
               </h2>
             </div>
 
@@ -568,8 +660,12 @@ export default function StudioPage() {
                   await updateUserProfile(user.id, { travelMode: next, recoveryMode: false });
                   notify(
                     next
-                      ? "Режим путешествий включён: видео-план обновлён для отеля."
-                      : "Режим путешествий отключён.",
+                      ? isEn
+                        ? "Travel Mode enabled: video plan updated for hotel rooms."
+                        : "Режим путешествий включён: видео-план обновлён для отеля."
+                      : isEn
+                        ? "Travel Mode turned off."
+                        : "Режим путешествий отключён.",
                     "info"
                   );
                 }}
@@ -586,13 +682,17 @@ export default function StudioPage() {
                     }`}
                   />
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold">Режим путешествий</p>
+                    <p className="text-sm font-semibold">
+                      {isEn ? "Travel Mode" : "Режим путешествий"}
+                    </p>
                     <p
                       className={`text-xs leading-snug mt-0.5 ${
                         user.travelMode ? "text-[#DBC4BB]/80" : "text-[#8D7366]"
                       }`}
                     >
-                      Короткие сессии без инвентаря для отелей и перелётов
+                      {isEn
+                        ? "Short zero-equipment routines for hotels and flights"
+                        : "Короткие сессии без инвентаря для отелей и перелётов"}
                     </p>
                   </div>
                 </div>
@@ -601,7 +701,7 @@ export default function StudioPage() {
                     user.travelMode ? "bg-[#E7B6B3] text-[#2C1F1A]" : "bg-[#EFE7E1] text-[#4B362F]"
                   }`}
                 >
-                  {user.travelMode ? "Вкл" : "Выкл"}
+                  {user.travelMode ? (isEn ? "On" : "Вкл") : isEn ? "Off" : "Выкл"}
                 </span>
               </button>
 
@@ -612,8 +712,12 @@ export default function StudioPage() {
                   await updateUserProfile(user.id, { recoveryMode: next, travelMode: false });
                   notify(
                     next
-                      ? "Режим восстановления активен: нагрузка смягчена."
-                      : "Режим восстановления отключён.",
+                      ? isEn
+                        ? "Recovery Mode enabled: intensity softened."
+                        : "Режим восстановления активен: нагрузка смягчена."
+                      : isEn
+                        ? "Recovery Mode turned off."
+                        : "Режим восстановления отключён.",
                     "info"
                   );
                 }}
@@ -630,38 +734,41 @@ export default function StudioPage() {
                     }`}
                   />
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold">Режим восстановления</p>
+                    <p className="text-sm font-semibold">
+                      {isEn ? "Recovery Mode" : "Режим восстановления"}
+                    </p>
                     <p
                       className={`text-xs leading-snug mt-0.5 ${
                         user.recoveryMode ? "text-[#DBC4BB]/80" : "text-[#8D7366]"
                       }`}
                     >
-                      Бережная растяжка и дыхание при усталости
+                      {isEn
+                        ? "Gentle stretching and breathwork on low-energy days"
+                        : "Бережная растяжка и дыхание при усталости"}
                     </p>
                   </div>
                 </div>
                 <span
                   className={`px-3 py-1 rounded-full text-[11px] font-semibold shrink-0 whitespace-nowrap ${
-                    user.recoveryMode
-                      ? "bg-[#E7B6B3] text-[#2C1F1A]"
-                      : "bg-[#EFE7E1] text-[#4B362F]"
+                    user.recoveryMode ? "bg-[#E7B6B3] text-[#2C1F1A]" : "bg-[#EFE7E1] text-[#4B362F]"
                   }`}
                 >
-                  {user.recoveryMode ? "Вкл" : "Выкл"}
+                  {user.recoveryMode ? (isEn ? "On" : "Вкл") : isEn ? "Off" : "Выкл"}
                 </span>
               </button>
             </div>
           </div>
 
-          {/* Women's Wellness Cycle Sync (Clear ON / OFF visual state!) */}
+          {/* Women's Wellness Cycle Sync */}
           <div className="lg:col-span-7 rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-5 sm:p-6 space-y-4 overflow-hidden">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-xs font-semibold uppercase tracking-widest text-[#8D7366] flex items-center gap-1.5">
-                  <Flower2 className="w-3.5 h-3.5 shrink-0" /> ЖЕНСКОЕ ЗДОРОВЬЕ
+                  <Flower2 className="w-3.5 h-3.5 shrink-0" />{" "}
+                  {isEn ? "WOMEN'S WELLNESS" : "ЖЕНСКОЕ ЗДОРОВЬЕ"}
                 </p>
                 <h2 className="font-display text-xl text-[#2C1F1A] mt-0.5">
-                  Синхронизация с фазой цикла
+                  {isEn ? "Cycle phase synchronization" : "Синхронизация с фазой цикла"}
                 </h2>
               </div>
               <button
@@ -671,8 +778,12 @@ export default function StudioPage() {
                   await updateUserProfile(user.id, { cycleTrackingEnabled: next });
                   notify(
                     next
-                      ? "Синхронизация цикла включена: план адаптируется по фазам."
-                      : "Синхронизация цикла приостановлена.",
+                      ? isEn
+                        ? "Cycle sync enabled: workouts now adapt by phase."
+                        : "Синхронизация цикла включена: план адаптируется по фазам."
+                      : isEn
+                        ? "Cycle sync paused."
+                        : "Синхронизация цикла приостановлена.",
                     "info"
                   );
                 }}
@@ -682,22 +793,33 @@ export default function StudioPage() {
                     : "bg-[#EFE7E1] hover:bg-[#E4D6CD] text-[#4B362F]"
                 }`}
               >
-                {user.cycleTrackingEnabled ? "Включено" : "Включить"}
+                {user.cycleTrackingEnabled
+                  ? isEn
+                    ? "Active"
+                    : "Включено"
+                  : isEn
+                    ? "Enable"
+                    : "Включить"}
               </button>
             </div>
 
             {user.cycleTrackingEnabled ? (
               <>
                 <div className="grid grid-cols-2 xl:grid-cols-4 gap-2">
-                  {CYCLE_PHASES.map((ph) => {
-                    const selected = user.cyclePhase === ph.id;
+                  {CYCLE_IDS.map((phaseId) => {
+                    const meta = tCyclePhase(phaseId, lang);
+                    const selected = user.cyclePhase === phaseId;
                     return (
                       <button
-                        key={ph.id}
+                        key={phaseId}
                         type="button"
                         onClick={async () => {
-                          await setCyclePhase(user.id, ph.id);
-                          notify(`Фаза цикла обновлена: ${ph.label}. План адаптирован.`);
+                          await setCyclePhase(user.id, phaseId);
+                          notify(
+                            isEn
+                              ? `Cycle phase updated: ${meta.label}. Plan adapted.`
+                              : `Фаза цикла обновлена: ${meta.label}. План адаптирован.`
+                          );
                         }}
                         className={`py-2.5 px-2 sm:px-3 rounded-2xl text-[11px] sm:text-xs font-medium border transition-all text-center ${
                           selected
@@ -705,7 +827,7 @@ export default function StudioPage() {
                             : "bg-white text-[#4B362F] border-[#E5D9D1] hover:border-[#8D7366]"
                         }`}
                       >
-                        {ph.label}
+                        {meta.label}
                       </button>
                     );
                   })}
@@ -713,67 +835,71 @@ export default function StudioPage() {
 
                 <div className="rounded-2xl bg-[#F2ECE8] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <p className="text-xs sm:text-sm text-[#4B362F] leading-relaxed">
-                    <strong className="text-[#2C1F1A]">{activePhaseMeta.label} фаза:</strong>{" "}
+                    <strong className="text-[#2C1F1A]">
+                      {isEn ? `${activePhaseMeta.label} phase:` : `${activePhaseMeta.label} фаза:`}
+                    </strong>{" "}
                     {activePhaseMeta.tip}
                   </p>
                   <Link
                     href="/coach"
                     className="px-4 py-2.5 rounded-full bg-[#2C1F1A] text-[#FAF7F5] text-xs font-semibold shrink-0 self-start sm:self-center whitespace-nowrap"
                   >
-                    Спросить ИИ-коуча
+                    {isEn ? "Ask AI Coach" : "Спросить ИИ-коуча"}
                   </Link>
                 </div>
               </>
             ) : (
               <div className="rounded-2xl bg-[#F2ECE8] border border-dashed border-[#DBC4BB] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <p className="text-xs sm:text-sm text-[#8D7366] leading-relaxed">
-                  Адаптация по циклу сейчас отключена. Тренировочный план строится на основе сна,
-                  восстановления и выбранных режимов.
+                  {isEn
+                    ? "Cycle adaptation is currently paused. Your daily plan is tailored from sleep, recovery, and active modes."
+                    : "Адаптация по циклу сейчас отключена. Тренировочный план строится на основе сна, восстановления и выбранных режимов."}
                 </p>
                 <button
                   type="button"
                   onClick={async () => {
                     await updateUserProfile(user.id, { cycleTrackingEnabled: true });
-                    notify("Синхронизация цикла включена.");
+                    notify(isEn ? "Cycle sync enabled." : "Синхронизация цикла включена.");
                   }}
                   className="px-4 py-2.5 rounded-full bg-[#2C1F1A] hover:bg-[#4B362F] text-[#FAF7F5] text-xs font-semibold shrink-0 self-start sm:self-center whitespace-nowrap"
                 >
-                  Активировать
+                  {isEn ? "Activate" : "Активировать"}
                 </button>
               </div>
             )}
           </div>
         </section>
 
-        {/* SMART SCHEDULING (Zero collisions on 360px!) + WEARABLES (Deterministic HRV!) */}
+        {/* SMART SCHEDULING + WEARABLES */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-7 rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-5 sm:p-6 space-y-4 overflow-hidden">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-xs font-semibold uppercase tracking-widest text-[#8D7366] flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 shrink-0" /> УМНОЕ РАСПИСАНИЕ
+                  <Calendar className="w-3.5 h-3.5 shrink-0" />{" "}
+                  {isEn ? "SMART SCHEDULING" : "УМНОЕ РАСПИСАНИЕ"}
                 </p>
                 <h2 className="font-display text-xl text-[#2C1F1A] mt-0.5">
-                  Ритуалы в календаре дня
+                  {isEn ? "Daily calendar rituals" : "Ритуалы в календаре дня"}
                 </h2>
               </div>
               <span className="text-xs font-medium text-[#8D7366] tabular-nums whitespace-nowrap shrink-0 pt-1">
-                {scheduleItems.filter((s) => s.completed).length} / {scheduleItems.length} готово
+                {displaySchedule.filter((s) => s.completed).length} / {displaySchedule.length}{" "}
+                {isEn ? "done" : "готово"}
               </span>
             </div>
 
             <div className="space-y-2.5">
-              {scheduleItems.map((item) => (
+              {displaySchedule.map((item) => (
                 <div
                   key={item.id}
                   className="rounded-2xl bg-white border border-[#ECE2DC] p-3.5 sm:px-4 sm:py-3.5 space-y-2.5"
                 >
-                  {/* Row 1: Checkbox, Time, Full Wrapping Title, Trash */}
                   <div className="flex items-start gap-3">
                     <button
                       type="button"
                       onClick={() => toggleScheduleItem(item.id)}
-                      aria-label={`Отметить ${item.title}`}
+                      aria-label={isEn ? `Toggle ${item.title}` : `Отметить ${item.title}`}
                       className={`mt-0.5 w-6 h-6 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
                         item.completed
                           ? "bg-[#2C1F1A] border-[#2C1F1A] text-[#E7B6B3]"
@@ -795,26 +921,39 @@ export default function StudioPage() {
                     <button
                       type="button"
                       onClick={() => deleteScheduleItem(item.id)}
-                      aria-label={`Удалить ${item.title}`}
+                      aria-label={isEn ? `Delete ${item.title}` : `Удалить ${item.title}`}
                       className="p-1.5 -mt-1 -mr-1 text-[#8D7366] hover:text-rose-700 shrink-0"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
 
-                  {/* Row 2: Category Meta + Start Video Pill cleanly separated */}
                   <div className="pl-9 flex items-center justify-between gap-2">
                     <span className="text-xs text-[#8D7366] truncate">
-                      {item.category} · {item.durationMin} мин
+                      {item.displayCategory} · {item.durationMin} {isEn ? "min" : "мин"}
                     </span>
-                    {item.workoutId && (
+                    {item.workoutId ? (
                       <button
                         type="button"
                         onClick={() => openWorkoutPlayer(item.workoutId!)}
                         className="px-3.5 py-1.5 rounded-full bg-[#E7B6B3]/45 hover:bg-[#E7B6B3] text-[#2C1F1A] text-xs font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap"
                       >
                         <Play className="w-3 h-3 fill-current" />
-                        <span>Старт</span>
+                        <span>{isEn ? "Start" : "Старт"}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => toggleScheduleItem(item.id)}
+                        className="px-3.5 py-1.5 rounded-full bg-[#EFE7E1] hover:bg-[#E4D6CD] text-[#4B362F] text-xs font-medium shrink-0 whitespace-nowrap"
+                      >
+                        {item.completed
+                          ? isEn
+                            ? "Completed"
+                            : "Выполнено"
+                          : isEn
+                            ? "Mark done"
+                            : "Отметить"}
                       </button>
                     )}
                   </div>
@@ -824,7 +963,7 @@ export default function StudioPage() {
 
             <form onSubmit={handleAddSchedule} className="flex flex-col sm:flex-row gap-2 pt-2">
               <label htmlFor="sch-time" className="sr-only">
-                Время
+                {isEn ? "Time" : "Время"}
               </label>
               <input
                 id="sch-time"
@@ -835,7 +974,7 @@ export default function StudioPage() {
                 className="px-3.5 py-2.5 rounded-full bg-white border border-[#DBC4BB] text-xs text-[#2C1F1A]"
               />
               <label htmlFor="sch-title" className="sr-only">
-                Название ритуала
+                {isEn ? "Ritual title" : "Название ритуала"}
               </label>
               <input
                 id="sch-title"
@@ -843,14 +982,18 @@ export default function StudioPage() {
                 type="text"
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
-                placeholder="Добавить прогулку, массаж или дыхание..."
+                placeholder={
+                  isEn
+                    ? "Add a walk, massage, or breathwork..."
+                    : "Добавить прогулку, массаж или дыхание..."
+                }
                 className="flex-1 px-4 py-2.5 rounded-full bg-white border border-[#DBC4BB] text-xs text-[#2C1F1A]"
               />
               <button
                 type="submit"
                 className="px-5 py-2.5 rounded-full bg-[#2C1F1A] hover:bg-[#4B362F] text-[#FAF7F5] text-xs font-semibold shrink-0 whitespace-nowrap"
               >
-                + В расписание
+                {isEn ? "+ Add Ritual" : "+ В расписание"}
               </button>
             </form>
           </div>
@@ -860,12 +1003,15 @@ export default function StudioPage() {
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-xs uppercase tracking-widest text-[#E7B6B3] flex items-center gap-1.5">
-                  <Watch className="w-3.5 h-3.5 shrink-0" /> НОСИМЫЕ УСТРОЙСТВА
+                  <Watch className="w-3.5 h-3.5 shrink-0" />{" "}
+                  {isEn ? "WEARABLE INTEGRATION" : "НОСИМЫЕ УСТРОЙСТВА"}
                 </p>
-                <h2 className="font-display text-xl mt-0.5">Синхронизация датчиков</h2>
+                <h2 className="font-display text-xl mt-0.5">
+                  {isEn ? "Sensor synchronization" : "Синхронизация датчиков"}
+                </h2>
               </div>
               <span className="px-2.5 py-1 rounded-full bg-white/8 text-[11px] font-semibold text-[#E7B6B3] tabular-nums whitespace-nowrap shrink-0">
-                HRV {user.hrvMs} мс
+                HRV {user.hrvMs} {isEn ? "ms" : "мс"}
               </span>
             </div>
 
@@ -880,8 +1026,12 @@ export default function StudioPage() {
                       const connected = await toggleWearableConnection(user.id, w.id);
                       notify(
                         connected
-                          ? `${w.name} подключён. Биометрия обновлена.`
-                          : `${w.name} отключён.`,
+                          ? isEn
+                            ? `${w.name} connected. Biometrics updated.`
+                            : `${w.name} подключён. Биометрия обновлена.`
+                          : isEn
+                            ? `${w.name} disconnected.`
+                            : `${w.name} отключён.`,
                         connected ? "success" : "info"
                       );
                     }}
@@ -893,14 +1043,16 @@ export default function StudioPage() {
                   >
                     <div className="min-w-0">
                       <p className="text-sm font-semibold truncate">{w.name}</p>
-                      <p className="text-[11px] text-[#DBC4BB]/70 truncate">{w.metric}</p>
+                      <p className="text-[11px] text-[#DBC4BB]/70 truncate">
+                        {isEn ? w.en : w.ru}
+                      </p>
                     </div>
                     <span
                       className={`px-3 py-1 rounded-full text-[11px] font-semibold shrink-0 whitespace-nowrap ${
                         on ? "bg-[#E7B6B3] text-[#2C1F1A]" : "bg-white/10 text-[#DBC4BB]"
                       }`}
                     >
-                      {on ? "Синхрон." : "Подключить"}
+                      {on ? (isEn ? "Synced" : "Синхрон.") : isEn ? "Connect" : "Подключить"}
                     </span>
                   </button>
                 );
@@ -909,16 +1061,17 @@ export default function StudioPage() {
           </div>
         </section>
 
-        {/* HYDRATION, MOOD (Clean 2x2 Grid!), FOCUS & LEVEL 7-DAY CHART */}
+        {/* HYDRATION, MOOD, FOCUS & 7-DAY CHART */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-5 rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-5 sm:p-6 space-y-5 overflow-hidden">
             <div>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="font-display text-lg text-[#2C1F1A] flex items-center gap-2">
-                  <Droplets className="w-4 h-4 text-[#8D7366] shrink-0" /> Гидратация
+                  <Droplets className="w-4 h-4 text-[#8D7366] shrink-0" />{" "}
+                  {isEn ? "Hydration" : "Гидратация"}
                 </h2>
                 <span className="text-xs font-semibold tabular-nums text-[#4B362F] whitespace-nowrap">
-                  {waterMl} / {user.dailyWaterTargetMl} мл
+                  {waterMl} / {user.dailyWaterTargetMl} {isEn ? "ml" : "мл"}
                 </span>
               </div>
               <div className="mt-2.5 h-3 rounded-full bg-[#EDE4DD] overflow-hidden">
@@ -930,44 +1083,44 @@ export default function StudioPage() {
               <div className="grid grid-cols-3 gap-2 mt-3">
                 <button
                   type="button"
-                  aria-label="Уменьшить воду на 250 мл"
+                  aria-label={isEn ? "Remove 250 ml water" : "Уменьшить воду на 250 мл"}
                   onClick={async () => {
                     await addWater(user.id, -250);
-                    notify("Убрано 250 мл воды.", "info");
+                    notify(isEn ? "Removed 250 ml water." : "Убрано 250 мл воды.", "info");
                   }}
                   className="py-2.5 px-2 rounded-xl bg-[#F2ECE8] hover:bg-[#E7DCD5] text-xs font-medium text-[#4B362F] flex items-center justify-center gap-1 whitespace-nowrap"
                 >
-                  <Minus className="w-3.5 h-3.5 shrink-0" /> 250 мл
+                  <Minus className="w-3.5 h-3.5 shrink-0" /> {isEn ? "250 ml" : "250 мл"}
                 </button>
                 <button
                   type="button"
-                  aria-label="Добавить 250 мл воды"
+                  aria-label={isEn ? "Add 250 ml water" : "Добавить 250 мл воды"}
                   onClick={async () => {
                     await addWater(user.id, 250);
-                    notify("Добавлено +250 мл воды.");
+                    notify(isEn ? "Added +250 ml water." : "Добавлено +250 мл воды.");
                   }}
                   className="py-2.5 px-2 rounded-xl bg-[#2C1F1A] hover:bg-[#4B362F] text-xs font-semibold text-[#FAF7F5] flex items-center justify-center gap-1 whitespace-nowrap"
                 >
-                  <Plus className="w-3.5 h-3.5 shrink-0" /> 250 мл
+                  <Plus className="w-3.5 h-3.5 shrink-0" /> {isEn ? "250 ml" : "250 мл"}
                 </button>
                 <button
                   type="button"
-                  aria-label="Добавить 500 мл воды"
+                  aria-label={isEn ? "Add 500 ml water" : "Добавить 500 мл воды"}
                   onClick={async () => {
                     await addWater(user.id, 500);
-                    notify("Добавлено +500 мл (бутылка).");
+                    notify(isEn ? "Added +500 ml bottle." : "Добавлено +500 мл (бутылка).");
                   }}
                   className="py-2.5 px-2 rounded-xl bg-[#E7B6B3] hover:bg-[#F1CBC8] text-xs font-semibold text-[#2C1F1A] flex items-center justify-center gap-1 whitespace-nowrap"
                 >
-                  <Plus className="w-3.5 h-3.5 shrink-0" /> 500 мл
+                  <Plus className="w-3.5 h-3.5 shrink-0" /> {isEn ? "500 ml" : "500 мл"}
                 </button>
               </div>
             </div>
 
-            {/* Clean 2x2 Mood Grid: ZERO text bleed at 360px, 375px, 390px, 1024px! */}
+            {/* Clean 2x2 Mood Grid */}
             <div className="pt-4 border-t border-[#ECE2DC] space-y-3">
               <p className="text-xs font-semibold uppercase tracking-wider text-[#8D7366]">
-                Настроение дня
+                {isEn ? "Today's Mood" : "Настроение дня"}
               </p>
               <div className="grid grid-cols-2 gap-2">
                 {MOOD_OPTIONS.map((m) => (
@@ -976,7 +1129,11 @@ export default function StudioPage() {
                     type="button"
                     onClick={async () => {
                       await upsertTodayCheckin(user.id, { mood: m });
-                      notify(`Настроение отмечено: ${m}.`);
+                      notify(
+                        isEn
+                          ? `Mood logged: ${tMood(m, lang)}.`
+                          : `Настроение отмечено: ${m}.`
+                      );
                     }}
                     className={`py-2.5 px-3 rounded-2xl text-xs font-medium transition-colors text-center ${
                       mood === m
@@ -984,13 +1141,13 @@ export default function StudioPage() {
                         : "bg-[#F2ECE8] hover:bg-[#E7DCD5] text-[#4B362F]"
                     }`}
                   >
-                    {m}
+                    {tMood(m, lang)}
                   </button>
                 ))}
               </div>
 
               <p className="text-xs font-semibold uppercase tracking-wider text-[#8D7366] pt-2">
-                Фокус сегодня
+                {isEn ? "Today's Focus" : "Фокус сегодня"}
               </p>
               <div className="flex flex-wrap gap-2">
                 {ALL_FOCUS_TAGS.map((tag) => {
@@ -1001,7 +1158,8 @@ export default function StudioPage() {
                       type="button"
                       onClick={async () => {
                         const next = await toggleFocusTag(user.id, tag);
-                        notify(`Фокус дня: ${next.join(", ")}.`);
+                        const labels = next.map((x) => tFocusTag(x, lang)).join(", ");
+                        notify(isEn ? `Today's focus: ${labels}.` : `Фокус дня: ${labels}.`);
                       }}
                       className={`px-3.5 py-1.5 rounded-full text-xs border transition-colors ${
                         on
@@ -1009,7 +1167,7 @@ export default function StudioPage() {
                           : "bg-white text-[#4B362F] border-[#DBC4BB]"
                       }`}
                     >
-                      {tag}
+                      {tFocusTag(tag, lang)}
                     </button>
                   );
                 })}
@@ -1017,18 +1175,20 @@ export default function StudioPage() {
             </div>
           </div>
 
-          {/* 7-Day Chart (100% Level Fixed-Height Tracks!) + Summary Cards */}
+          {/* 7-Day Chart + Summary Cards */}
           <div className="lg:col-span-7 space-y-6">
             <div className="rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-5 sm:p-6 overflow-hidden">
               <div className="flex items-start justify-between gap-3 mb-5">
                 <div className="min-w-0">
                   <p className="text-xs font-semibold uppercase tracking-widest text-[#8D7366]">
-                    ПОСЛЕДНИЕ 7 ДНЕЙ
+                    {isEn ? "LAST 7 DAYS" : "ПОСЛЕДНИЕ 7 ДНЕЙ"}
                   </p>
-                  <h2 className="font-display text-xl text-[#2C1F1A] mt-0.5">Активные минуты</h2>
+                  <h2 className="font-display text-xl text-[#2C1F1A] mt-0.5">
+                    {isEn ? "Active minutes" : "Активные минуты"}
+                  </h2>
                 </div>
                 <span className="text-xs font-semibold px-3 py-1 rounded-full bg-[#EDE4DD] text-[#4B362F] tabular-nums whitespace-nowrap shrink-0">
-                  {weeklyBars.reduce((s, b) => s + b.minutes, 0)} мин
+                  {weeklyBars.reduce((s, b) => s + b.minutes, 0)} {isEn ? "min" : "мин"}
                 </span>
               </div>
 
@@ -1036,7 +1196,7 @@ export default function StudioPage() {
                 {weeklyBars.map((bar) => (
                   <div key={bar.dateStr} className="flex flex-col items-center gap-2">
                     <span className="h-4 leading-4 text-[10px] font-medium text-[#8D7366] tabular-nums whitespace-nowrap">
-                      {bar.minutes > 0 ? `${bar.minutes}м` : "\u00A0"}
+                      {bar.minutes > 0 ? `${bar.minutes}${isEn ? "m" : "м"}` : "\u00A0"}
                     </span>
                     <div className="w-full max-w-[36px] h-24 flex items-end bg-[#EFE7E1] rounded-2xl overflow-hidden p-1">
                       <motion.div
@@ -1069,23 +1229,24 @@ export default function StudioPage() {
               <div className="rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-5 flex flex-col justify-between gap-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-[#8D7366] flex items-center gap-1.5">
-                    <Salad className="w-4 h-4 shrink-0" /> Питание сегодня
+                    <Salad className="w-4 h-4 shrink-0" />{" "}
+                    {isEn ? "Nutrition today" : "Питание сегодня"}
                   </span>
                   <span className="text-xs font-semibold tabular-nums text-[#2C1F1A] whitespace-nowrap">
-                    {todayMacros.protein} г белка
+                    {todayMacros.protein} {isEn ? "g protein" : "г белка"}
                   </span>
                 </div>
                 <p className="font-display text-2xl tabular-nums text-[#2C1F1A]">
                   {todayMacros.calories}{" "}
                   <span className="text-xs font-sans text-[#8D7366]">
-                    / {user.dailyCalorieTarget} ккал
+                    / {user.dailyCalorieTarget} {isEn ? "kcal" : "ккал"}
                   </span>
                 </p>
                 <Link
                   href="/nutrition"
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2C1F1A] hover:text-[#8D7366]"
                 >
-                  <span>Открыть ИИ-сканер и дневник</span>
+                  <span>{isEn ? "Open AI Scanner & Diary" : "Открыть ИИ-сканер и дневник"}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
@@ -1093,20 +1254,29 @@ export default function StudioPage() {
               <div className="rounded-3xl bg-[#2C1F1A] text-[#FAF7F5] p-5 flex flex-col justify-between gap-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs text-[#E7B6B3] flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4 shrink-0" /> Паспорт здоровья
+                    <Sparkles className="w-4 h-4 shrink-0" />{" "}
+                    {isEn ? "Wellness Passport" : "Паспорт здоровья"}
                   </span>
                   <span className="text-[11px] text-[#DBC4BB] whitespace-nowrap">
-                    {postureScans[0] ? `Осанка ${postureScans[0].overallScore}%` : "Готов"}
+                    {postureScans[0]
+                      ? isEn
+                        ? `Posture ${postureScans[0].overallScore}%`
+                        : `Осанка ${postureScans[0].overallScore}%`
+                      : isEn
+                        ? "Ready"
+                        : "Готов"}
                   </span>
                 </div>
                 <p className="text-xs text-[#DBC4BB]/85 leading-relaxed">
-                  Все цели, привычки, сканы осанки и история прогресса в одном паспорте.
+                  {isEn
+                    ? "All goals, habits, 3D posture scans, and progress history in one central passport."
+                    : "Все цели, привычки, сканы осанки и история прогресса в одном паспорте."}
                 </p>
                 <Link
                   href="/profile"
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E7B6B3]"
                 >
-                  <span>Открыть Паспорт и БД</span>
+                  <span>{isEn ? "Open Passport & DB" : "Открыть Паспорт и БД"}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
@@ -1114,21 +1284,22 @@ export default function StudioPage() {
           </div>
         </section>
 
-        {/* Recent Workouts (Full-Width Titles & Quotes, Zero Cutoffs!) */}
-        {workoutLogs.length > 0 && (
+        {/* Recent Workouts */}
+        {displayWorkoutLogs.length > 0 && (
           <section className="rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-5 sm:p-6 space-y-4">
             <h2 className="font-display text-xl text-[#2C1F1A] flex items-center gap-2">
-              <CheckCircle2 className="w-5 h-5 text-[#8D7366]" /> Недавние тренировки
+              <CheckCircle2 className="w-5 h-5 text-[#8D7366]" />{" "}
+              {isEn ? "Recent workouts" : "Недавние тренировки"}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              {workoutLogs.slice(0, 6).map((log) => (
+              {displayWorkoutLogs.map((log) => (
                 <div
                   key={log.id}
                   className="rounded-2xl bg-white border border-[#ECE2DC] p-4 space-y-2"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="px-2.5 py-0.5 rounded-full bg-[#EFE7E1] text-[10px] font-semibold text-[#4B362F]">
-                      {log.category}
+                      {log.displayCategory}
                     </span>
                     <span className="text-[11px] text-[#8D7366] tabular-nums whitespace-nowrap">
                       {log.date}
@@ -1136,11 +1307,12 @@ export default function StudioPage() {
                   </div>
                   <p className="text-sm font-semibold text-[#2C1F1A] leading-snug">{log.title}</p>
                   <p className="text-xs text-[#8D7366] tabular-nums">
-                    {log.durationMin} мин · {log.caloriesBurned} ккал · {log.mood}
+                    {log.durationMin} {isEn ? "min" : "мин"} · {log.caloriesBurned}{" "}
+                    {isEn ? "kcal" : "ккал"} · {log.displayMood}
                   </p>
                   {log.notes && (
                     <p className="text-xs text-[#4B362F]/85 italic leading-relaxed">
-                      &laquo;{log.notes}&raquo;
+                      {isEn ? `"${log.notes}"` : `«${log.notes}»`}
                     </p>
                   )}
                 </div>

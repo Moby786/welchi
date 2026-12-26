@@ -263,22 +263,38 @@ export async function ensureSeeded(): Promise<void> {
 
 export async function loginUser(
   email: string,
-  password: string
+  password: string,
+  lang: "ru" | "en" = "ru"
 ): Promise<{ ok: true; user: UserProfile } | { ok: false; error: string }> {
   await ensureSeeded();
   const normalized = email.trim().toLowerCase();
   if (!normalized || !password) {
-    return { ok: false, error: "Введите почту и пароль." };
+    return {
+      ok: false,
+      error: lang === "en" ? "Please enter your email and password." : "Введите почту и пароль.",
+    };
   }
 
   const user = await db.users.where("email").equals(normalized).first();
   if (!user) {
-    return { ok: false, error: "Аккаунт с такой почтой не найден в локальной базе." };
+    return {
+      ok: false,
+      error:
+        lang === "en"
+          ? "No account found with this email in your browser database."
+          : "Аккаунт с такой почтой не найден в локальной базе.",
+    };
   }
 
   const expectedHash = await hashPassword(password);
   if (user.passwordHash !== expectedHash) {
-    return { ok: false, error: "Неверный пароль. Попробуйте снова или выберите демо-профиль." };
+    return {
+      ok: false,
+      error:
+        lang === "en"
+          ? "Incorrect password. Try again or pick a demo profile below."
+          : "Неверный пароль. Попробуйте снова или выберите демо-профиль.",
+    };
   }
 
   const now = new Date().toISOString();
@@ -306,24 +322,41 @@ export async function registerUser(input: {
   password: string;
   goal: string;
   level: ExperienceLevel;
+  lang?: "ru" | "en";
 }): Promise<{ ok: true; user: UserProfile } | { ok: false; error: string }> {
   await ensureSeeded();
+  const lang = input.lang ?? "ru";
   const normalizedEmail = input.email.trim().toLowerCase();
   const cleanName = input.name.trim();
 
   if (cleanName.length < 2) {
-    return { ok: false, error: "Введите имя (минимум 2 символа)." };
+    return {
+      ok: false,
+      error: lang === "en" ? "Please enter your name (at least 2 characters)." : "Введите имя (минимум 2 символа).",
+    };
   }
   if (!normalizedEmail.includes("@") || !normalizedEmail.includes(".")) {
-    return { ok: false, error: "Укажите корректный адрес электронной почты." };
+    return {
+      ok: false,
+      error: lang === "en" ? "Please enter a valid email address." : "Укажите корректный адрес электронной почты.",
+    };
   }
   if (input.password.length < 6) {
-    return { ok: false, error: "Пароль должен содержать минимум 6 символов." };
+    return {
+      ok: false,
+      error: lang === "en" ? "Password must be at least 6 characters." : "Пароль должен содержать минимум 6 символов.",
+    };
   }
 
   const existing = await db.users.where("email").equals(normalizedEmail).first();
   if (existing) {
-    return { ok: false, error: "Аккаунт с этой почтой уже существует. Попробуйте войти." };
+    return {
+      ok: false,
+      error:
+        lang === "en"
+          ? "An account with this email already exists. Try signing in instead."
+          : "Аккаунт с этой почтой уже существует. Попробуйте войти.",
+    };
   }
 
   const now = new Date().toISOString();
@@ -999,6 +1032,28 @@ export async function cancelBooking(bookingId: string): Promise<void> {
   await db.bookings.delete(bookingId);
 }
 
+export async function toggleBooking(input: {
+  userId: string;
+  kind: BookingRecord["kind"];
+  targetId: string;
+  title: string;
+  subtitle: string;
+  dateLabel: string;
+  priceLabel: string;
+}): Promise<{ status: "booked"; booking: BookingRecord } | { status: "cancelled" }> {
+  const existing = await db.bookings
+    .where("userId")
+    .equals(input.userId)
+    .filter((b) => b.targetId === input.targetId && b.kind === input.kind)
+    .first();
+  if (existing) {
+    await db.bookings.delete(existing.id);
+    return { status: "cancelled" };
+  }
+  const booking = await createBooking(input);
+  return { status: "booked", booking };
+}
+
 export async function addCoachExchange(
   userId: string,
   userContent: string,
@@ -1026,21 +1081,29 @@ export async function addCoachExchange(
   ]);
 }
 
-export async function clearCoachHistory(userId: string): Promise<void> {
+export async function clearCoachHistory(userId: string, lang: "ru" | "en" = "ru"): Promise<void> {
   const msgs = await db.coachMessages.where("userId").equals(userId).toArray();
   await db.coachMessages.bulkDelete(msgs.map((m) => m.id));
   const user = await db.users.get(userId);
-  const firstName = user?.name.split(" ")[0] ?? "друг";
+  const firstName =
+    lang === "en" && user?.name === "Ева Линдквист"
+      ? "Eva"
+      : lang === "en" && user?.name === "Марк Волков"
+        ? "Marcus"
+        : user?.name.split(" ")[0] ?? (lang === "en" ? "friend" : "друг");
   await db.coachMessages.add({
     id: makeId("cmsg-reset"),
     userId,
     role: "assistant",
-    content: `Чистый лист, ${firstName}. Расскажите, как вы себя чувствуете сегодня, и я адаптирую тренировку, питание или дыхательную практику под ваш ритм.`,
+    content:
+      lang === "en"
+        ? `Fresh slate, ${firstName}. Tell me how your body feels today and I will tailor your workout, nutrition, or breathwork rhythm.`
+        : `Чистый лист, ${firstName}. Расскажите, как вы себя чувствуете сегодня, и я адаптирую тренировку, питание или дыхательную практику под ваш ритм.`,
     actions: [
       {
         type: "start_workout",
-        label: "Начать «Утренний Скульпт»",
-        detail: "25 мин · Пилатес",
+        label: lang === "en" ? "Start Morning Sculpt" : "Начать «Утренний Скульпт»",
+        detail: lang === "en" ? "25 min · Pilates" : "25 мин · Пилатес",
         targetId: "wk-morning-sculpt",
       },
     ],

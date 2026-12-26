@@ -17,20 +17,24 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { addSteps } from "@/lib/db";
+import { localizeUser } from "@/lib/i18n/catalog";
 import { useWelchi } from "@/components/providers/WelchiProvider";
 import { WelchiWordmark } from "@/components/brand/WelchiLogo";
 
-function formatSleepLabel(hours: number): string {
+function formatSleepLabel(hours: number, isEn: boolean): string {
   const h = Math.floor(hours);
   const m = Math.round((hours - h) * 60);
-  return `${h}ч ${String(m).padStart(2, "0")}м`;
+  return isEn
+    ? `${h}h ${String(m).padStart(2, "0")}m`
+    : `${h}ч ${String(m).padStart(2, "0")}м`;
 }
 
 export function InteractivePhonePreview() {
-  const { user, todayCheckin, wellnessScore, openWorkoutPlayer, openAuthModal, notify } =
+  const { lang, user, todayCheckin, wellnessScore, openWorkoutPlayer, openAuthModal, notify } =
     useWelchi();
 
-  const firstName = user ? user.name.split(" ")[0] : "Ева";
+  const isEn = lang === "en";
+  const firstName = user ? localizeUser(user, lang).firstName : isEn ? "Eva" : "Ева";
   const sleepHours = todayCheckin?.sleepHours ?? 8.2;
   const recovery = todayCheckin?.recoveryScore ?? 82;
   const steps = todayCheckin?.steps ?? 6240;
@@ -42,11 +46,20 @@ export function InteractivePhonePreview() {
   async function handleQuickStepBoost() {
     if (!user) {
       openAuthModal("login");
-      notify("Войдите, чтобы фиксировать шаги в локальной базе.", "info");
+      notify(
+        isEn
+          ? "Sign in to record steps in your local browser database."
+          : "Войдите, чтобы фиксировать шаги в локальной базе.",
+        "info"
+      );
       return;
     }
     const next = await addSteps(user.id, 500);
-    notify(`+500 шагов добавлено (${next.toLocaleString("ru-RU")} сегодня).`);
+    notify(
+      isEn
+        ? `+500 steps added (${next.toLocaleString("en-US")} today).`
+        : `+500 шагов добавлено (${next.toLocaleString("ru-RU")} сегодня).`
+    );
   }
 
   return (
@@ -76,31 +89,43 @@ export function InteractivePhonePreview() {
             </div>
           </div>
 
-          {/* App Header matching Screenshot 5 */}
+          {/* App Header */}
           <div className="flex items-center justify-between mb-3">
             <WelchiWordmark tone="blush" size="sm" />
             <div className="flex items-center gap-2 text-[#DBC4BB]">
-              <Link href="/community" aria-label="Уведомления клуба" className="hover:text-[#E7B6B3]">
+              <Link
+                href="/community"
+                aria-label={isEn ? "Club notifications" : "Уведомления клуба"}
+                className="hover:text-[#E7B6B3]"
+              >
                 <Bell className="w-4 h-4" />
               </Link>
-              <Link href="/profile" aria-label="Профиль" className="hover:text-[#E7B6B3]">
+              <Link
+                href="/profile"
+                aria-label={isEn ? "Profile" : "Профиль"}
+                className="hover:text-[#E7B6B3]"
+              >
                 <User className="w-4 h-4" />
               </Link>
             </div>
           </div>
 
           <p className="text-[10px] uppercase tracking-[0.18em] text-[#DBC4BB]/70">
-            ВАШ ЕЖЕДНЕВНЫЙ ВЕЛНЕС
+            {isEn ? "YOUR DAILY WELLNESS" : "ВАШ ЕЖЕДНЕВНЫЙ ВЕЛНЕС"}
           </p>
           <p className="font-display text-xl font-normal text-[#FAF7F5] mt-1">
-            Доброе утро, {firstName}.
+            {isEn ? `Good morning, ${firstName}.` : `Доброе утро, ${firstName}.`}
           </p>
-          <p className="text-xs text-[#DBC4BB]/75 mt-0.5">Уделите время себе сегодня.</p>
+          <p className="text-xs text-[#DBC4BB]/75 mt-0.5">
+            {isEn ? "Make time for yourself today." : "Уделите время себе сегодня."}
+          </p>
 
-          {/* Wellness Score Block (86 / 100) */}
+          {/* Wellness Score Block */}
           <div className="mt-4 flex items-center justify-between gap-2">
             <div>
-              <p className="text-[11px] text-[#DBC4BB]/80">Индекс благополучия</p>
+              <p className="text-[11px] text-[#DBC4BB]/80">
+                {isEn ? "Wellness Score" : "Индекс благополучия"}
+              </p>
               <div className="flex items-baseline gap-1 mt-0.5">
                 <span className="font-display text-4xl font-light text-[#E7B6B3] tabular-nums">
                   {wellnessScore.overall}
@@ -108,7 +133,7 @@ export function InteractivePhonePreview() {
                 <span className="text-xs text-[#DBC4BB]/70">/ 100</span>
               </div>
               <p className="text-[10px] text-[#DBC4BB]/75 mt-0.5">
-                Отличные привычки каждый день.
+                {isEn ? "Building great habits daily." : "Отличные привычки каждый день."}
               </p>
             </div>
 
@@ -139,7 +164,7 @@ export function InteractivePhonePreview() {
             </div>
           </div>
 
-          {/* 3 Dark Cocoa Metric Tiles (Sleep, Recovery, Movement) */}
+          {/* 3 Metric Tiles */}
           <div className="mt-4 grid grid-cols-3 gap-2">
             <Link
               href="/mind"
@@ -147,9 +172,9 @@ export function InteractivePhonePreview() {
             >
               <Moon className="w-3.5 h-3.5 text-[#E7B6B3] mb-1.5" />
               <p className="text-xs font-semibold tabular-nums text-[#FAF7F5]">
-                {formatSleepLabel(sleepHours)}
+                {formatSleepLabel(sleepHours, isEn)}
               </p>
-              <p className="text-[10px] text-[#DBC4BB]/70 mt-0.5">Сон</p>
+              <p className="text-[10px] text-[#DBC4BB]/70 mt-0.5">{isEn ? "Sleep" : "Сон"}</p>
             </Link>
 
             <Link
@@ -158,32 +183,34 @@ export function InteractivePhonePreview() {
             >
               <Heart className="w-3.5 h-3.5 text-[#E7B6B3] mb-1.5" />
               <p className="text-xs font-semibold tabular-nums text-[#FAF7F5]">{recovery}%</p>
-              <p className="text-[10px] text-[#DBC4BB]/70 mt-0.5">Ресурс</p>
+              <p className="text-[10px] text-[#DBC4BB]/70 mt-0.5">{isEn ? "Recovery" : "Ресурс"}</p>
             </Link>
 
             <button
               type="button"
               onClick={handleQuickStepBoost}
-              title="Нажмите, чтобы добавить +500 шагов"
+              title={isEn ? "Tap to add +500 steps" : "Нажмите, чтобы добавить +500 шагов"}
               className="rounded-2xl bg-[#2D211C] border border-white/8 p-2.5 text-left hover:border-[#E7B6B3]/40 transition-colors"
             >
               <Footprints className="w-3.5 h-3.5 text-[#E7B6B3] mb-1.5" />
               <p className="text-xs font-semibold tabular-nums text-[#FAF7F5]">
-                {steps.toLocaleString("ru-RU")}
+                {steps.toLocaleString(isEn ? "en-US" : "ru-RU")}
               </p>
-              <p className="text-[10px] text-[#DBC4BB]/70 mt-0.5">Шаги +</p>
+              <p className="text-[10px] text-[#DBC4BB]/70 mt-0.5">{isEn ? "Steps +" : "Шаги +"}</p>
             </button>
           </div>
 
-          {/* Personalized Plan Card matching Screenshot 5 */}
+          {/* Personalized Plan Card */}
           <div className="mt-4">
             <div className="flex items-center justify-between mb-2">
-              <p className="text-xs font-semibold text-[#FAF7F5]">Ваш персональный план</p>
+              <p className="text-xs font-semibold text-[#FAF7F5]">
+                {isEn ? "Your personalized plan" : "Ваш персональный план"}
+              </p>
               <Link
                 href="/studio"
                 className="text-[10px] text-[#E7B6B3] inline-flex items-center gap-0.5"
               >
-                <span>Весь день</span>
+                <span>{isEn ? "Full day" : "Весь день"}</span>
                 <ArrowRight className="w-2.5 h-2.5" />
               </Link>
             </div>
@@ -201,12 +228,16 @@ export function InteractivePhonePreview() {
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#16100D]/90 via-[#16100D]/20 to-transparent" />
               <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-[#16100D]/80 border border-white/10 text-[9px] font-semibold uppercase tracking-wider text-[#E7B6B3]">
-                HD Видео
+                {isEn ? "HD Video" : "HD Видео"}
               </span>
               <div className="absolute bottom-2.5 left-2.5 right-2.5 rounded-xl bg-[#231915]/90 backdrop-blur-md border border-white/10 px-3 py-2 flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold text-[#FAF7F5] truncate">Утренний Скульпт</p>
-                  <p className="text-[10px] text-[#DBC4BB]/80">Пилатес · 25 минут</p>
+                  <p className="text-xs font-semibold text-[#FAF7F5] truncate">
+                    {isEn ? "Morning Sculpt" : "Утренний Скульпт"}
+                  </p>
+                  <p className="text-[10px] text-[#DBC4BB]/80">
+                    {isEn ? "Pilates · 25 min" : "Пилатес · 25 минут"}
+                  </p>
                 </div>
                 <button
                   type="button"
@@ -214,7 +245,7 @@ export function InteractivePhonePreview() {
                   className="px-3 py-1.5 rounded-full bg-[#E7B6B3] hover:bg-[#F1CBC8] text-[#2C1F1A] text-[10px] font-bold inline-flex items-center gap-1 shrink-0"
                 >
                   <Play className="w-2.5 h-2.5 fill-[#2C1F1A]" />
-                  <span>Старт</span>
+                  <span>{isEn ? "Start" : "Старт"}</span>
                 </button>
               </div>
             </div>

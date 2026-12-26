@@ -134,8 +134,17 @@ export function WelchiProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.lang = lang;
+    }
+  }, [lang]);
+
   const setLang = useCallback((next: Lang) => {
     setLangState(next);
+    if (typeof document !== "undefined") {
+      document.documentElement.lang = next;
+    }
     db.meta.put({ key: "ui_lang", value: next }).catch(() => {});
   }, []);
 
@@ -373,7 +382,7 @@ export function WelchiProvider({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => setToasts((prev) => prev.filter((t) => t.id !== toast.id))}
                 className="p-1 text-[#DBC4BB]/70 hover:text-white transition-colors"
-                aria-label="Закрыть уведомление"
+                aria-label={lang === "en" ? "Dismiss notification" : "Закрыть уведомление"}
               >
                 <X className="w-3.5 h-3.5" />
               </button>

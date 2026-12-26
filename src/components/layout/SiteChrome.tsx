@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { db, logoutUser } from "@/lib/db";
 import { UI_COPY } from "@/lib/i18n";
+import { localizeUser } from "@/lib/i18n/catalog";
 import { useWelchi } from "@/components/providers/WelchiProvider";
 import { WelchiMark, WelchiWordmark } from "@/components/brand/WelchiLogo";
 import { AuthModal } from "@/components/modals/AuthModal";
@@ -49,7 +50,9 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [newsletterEmail, setNewsletterEmail] = useState("");
 
+  const isEn = lang === "en";
   const copy = UI_COPY[lang];
+  const displayUser = user ? localizeUser(user, lang) : null;
 
   const desktopLinks = [
     { href: "/studio", label: copy.nav.studio },
@@ -62,17 +65,33 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
   ];
 
   const mobileDock = [
-    { href: "/studio", label: lang === "ru" ? "Сегодня" : "Today", icon: LayoutDashboard },
-    { href: "/programs", label: lang === "ru" ? "Спорт" : "Train", icon: Dumbbell },
-    { href: "/coach", label: lang === "ru" ? "Коуч" : "Coach", icon: Sparkles },
-    { href: "/nutrition", label: lang === "ru" ? "Питание" : "Food", icon: Salad },
-    { href: "/mind", label: lang === "ru" ? "Сон" : "Mind", icon: Moon },
+    { href: "/studio", label: isEn ? "Today" : "Сегодня", icon: LayoutDashboard },
+    { href: "/programs", label: isEn ? "Train" : "Спорт", icon: Dumbbell },
+    { href: "/coach", label: isEn ? "Coach" : "Коуч", icon: Sparkles },
+    { href: "/nutrition", label: isEn ? "Food" : "Питание", icon: Salad },
+    { href: "/mind", label: isEn ? "Mind" : "Сон", icon: Moon },
   ];
+
+  function handleToggleLang() {
+    const next = lang === "ru" ? "en" : "ru";
+    setLang(next);
+    notify(
+      next === "en"
+        ? "Language switched to English."
+        : "Язык интерфейса переключён на русский.",
+      "info"
+    );
+  }
 
   async function handleLogout() {
     await logoutUser();
     setMobileMenuOpen(false);
-    notify("Вы вышли из аккаунта. Локальные данные сохранены в браузере.", "info");
+    notify(
+      isEn
+        ? "Signed out. Your local data remains saved in this browser."
+        : "Вы вышли из аккаунта. Локальные данные сохранены в браузере.",
+      "info"
+    );
     if (pathname === "/studio" || pathname === "/profile") {
       router.push("/");
     }
@@ -84,7 +103,11 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
     if (!clean.includes("@")) return;
     await db.meta.put({ key: `newsletter:${clean.toLowerCase()}`, value: new Date().toISOString() });
     setNewsletterEmail("");
-    notify("Вы подписаны на еженедельные ритуалы и рецепты welchi.");
+    notify(
+      isEn
+        ? "Subscribed to weekly welchi rituals and seasonal recipes."
+        : "Вы подписаны на еженедельные ритуалы и рецепты welchi."
+    );
   }
 
   return (
@@ -95,13 +118,16 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
           <Link
             href="/"
             className="flex items-center gap-2 group focus:outline-none shrink-0"
-            aria-label="welchi главная"
+            aria-label={isEn ? "welchi home" : "welchi главная"}
           >
             <WelchiWordmark tone="blush" size="md" className="group-hover:opacity-90 transition-opacity" />
           </Link>
 
           {/* Desktop Navigation */}
-          <nav className="hidden lg:flex items-center gap-4 xl:gap-5" aria-label="Основная навигация">
+          <nav
+            className="hidden lg:flex items-center gap-4 xl:gap-5"
+            aria-label={isEn ? "Main navigation" : "Основная навигация"}
+          >
             {desktopLinks.map((item) => {
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
               return (
@@ -129,8 +155,9 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
           <div className="hidden lg:flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setLang(lang === "ru" ? "en" : "ru")}
-              aria-label="Переключить язык RU / EN"
+              onClick={handleToggleLang}
+              aria-label={isEn ? "Switch language to Russian" : "Переключить язык на английский"}
+              title={isEn ? "Switch to Russian (RU)" : "Switch to English (EN)"}
               className="px-2.5 py-1.5 rounded-full bg-white/8 hover:bg-white/15 border border-white/12 text-[11px] font-semibold text-[#DBC4BB] transition-colors"
             >
               {lang === "ru" ? "RU" : "EN"}
@@ -139,8 +166,8 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={openPostureModal}
-              title="ИИ-анализ осанки (3D)"
-              aria-label="Запустить ИИ-анализ осанки"
+              title={isEn ? "3D AI Posture Analysis" : "ИИ-анализ осанки (3D)"}
+              aria-label={isEn ? "Open 3D AI Posture Analysis" : "Запустить ИИ-анализ осанки"}
               className="w-9 h-9 rounded-full bg-white/8 hover:bg-white/15 border border-white/10 flex items-center justify-center text-[#E7B6B3] transition-colors"
             >
               <ScanLine className="w-4 h-4" />
@@ -149,7 +176,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={openCartDrawer}
-              aria-label="Открыть корзину"
+              aria-label={isEn ? "Open shopping bag" : "Открыть корзину"}
               className="relative w-9 h-9 rounded-full bg-white/8 hover:bg-white/15 border border-white/10 flex items-center justify-center text-[#FAF7F5] transition-colors"
             >
               <ShoppingBag className="w-4 h-4" />
@@ -160,24 +187,24 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
               )}
             </button>
 
-            {user ? (
+            {displayUser ? (
               <div className="flex items-center gap-1.5 pl-1 pr-2 py-1 rounded-full bg-white/8 border border-white/12">
                 <Link
                   href="/profile"
                   className="flex items-center gap-2 hover:opacity-90 transition-opacity"
                 >
                   <span className="w-7 h-7 rounded-full bg-[#E7B6B3] text-[#2C1F1A] text-[11px] font-bold flex items-center justify-center">
-                    {user.avatarInitials}
+                    {displayUser.initials}
                   </span>
                   <span className="text-xs font-medium text-[#FAF7F5] pr-0.5 max-w-[90px] truncate">
-                    {user.name.split(" ")[0]}
+                    {displayUser.firstName}
                   </span>
                 </Link>
                 <button
                   type="button"
                   onClick={handleLogout}
-                  title="Выйти"
-                  aria-label="Выйти из аккаунта"
+                  title={isEn ? "Sign out" : "Выйти"}
+                  aria-label={isEn ? "Sign out of account" : "Выйти из аккаунта"}
                   className="w-6 h-6 rounded-full hover:bg-white/15 flex items-center justify-center text-[#DBC4BB] hover:text-white"
                 >
                   <LogOut className="w-3.5 h-3.5" />
@@ -207,8 +234,8 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
           <div className="flex lg:hidden items-center gap-2">
             <button
               type="button"
-              onClick={() => setLang(lang === "ru" ? "en" : "ru")}
-              aria-label="Язык RU / EN"
+              onClick={handleToggleLang}
+              aria-label={isEn ? "Switch language RU / EN" : "Язык RU / EN"}
               className="px-2.5 py-1.5 rounded-full bg-white/10 text-[11px] font-semibold text-[#DBC4BB]"
             >
               {lang === "ru" ? "RU" : "EN"}
@@ -217,7 +244,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={openCartDrawer}
-              aria-label="Открыть корзину"
+              aria-label={isEn ? "Open shopping bag" : "Открыть корзину"}
               className="relative w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-[#FAF7F5]"
             >
               <ShoppingBag className="w-4 h-4" />
@@ -228,13 +255,13 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
               )}
             </button>
 
-            {user ? (
+            {displayUser ? (
               <Link
                 href="/profile"
-                aria-label="Мой профиль"
+                aria-label={isEn ? "My Profile" : "Мой профиль"}
                 className="w-9 h-9 rounded-full bg-[#E7B6B3] text-[#2C1F1A] text-xs font-bold flex items-center justify-center"
               >
-                {user.avatarInitials}
+                {displayUser.initials}
               </Link>
             ) : (
               <button
@@ -249,7 +276,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setMobileMenuOpen((o) => !o)}
-              aria-label="Меню"
+              aria-label={isEn ? "Menu" : "Меню"}
               className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-[#FAF7F5]"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -268,10 +295,22 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
             >
               <div className="px-4 py-4 space-y-2 max-w-2xl mx-auto">
                 {[
-                  { href: "/", label: "Главная страница", icon: Home },
-                  { href: "/community", label: "Клуб, челленджи и Live-классы", icon: Users },
-                  { href: "/about", label: "Экосистема: Магазин, Ретриты, Эксперты", icon: Compass },
-                  { href: "/profile", label: "Профиль, тарифы и Паспорт здоровья", icon: UserCircle2 },
+                  { href: "/", label: isEn ? "Home" : "Главная страница", icon: Home },
+                  {
+                    href: "/community",
+                    label: isEn ? "Community, Challenges & Live Classes" : "Клуб, челленджи и Live-классы",
+                    icon: Users,
+                  },
+                  {
+                    href: "/about",
+                    label: isEn ? "Ecosystem: Shop, Retreats, Experts" : "Экосистема: Магазин, Ретриты, Эксперты",
+                    icon: Compass,
+                  },
+                  {
+                    href: "/profile",
+                    label: isEn ? "Profile, Plans & Health Passport" : "Профиль, тарифы и Паспорт здоровья",
+                    icon: UserCircle2,
+                  },
                 ].map((link) => {
                   const Icon = link.icon;
                   return (
@@ -299,7 +338,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
                 >
                   <span className="flex items-center gap-2.5">
                     <ScanLine className="w-4 h-4 text-[#E7B6B3]" />
-                    ИИ-анализ осанки и движения (3D)
+                    {isEn ? "3D AI Posture & Movement Analysis" : "ИИ-анализ осанки и движения (3D)"}
                   </span>
                   <ArrowRight className="w-4 h-4 text-[#E7B6B3]" />
                 </button>
@@ -312,7 +351,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
                     }}
                     className="py-3 rounded-full bg-[#E7B6B3] text-[#2C1F1A] text-xs font-semibold"
                   >
-                    Скачать приложение
+                    {isEn ? "Install App" : "Скачать приложение"}
                   </button>
                   {user ? (
                     <button
@@ -321,7 +360,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
                       className="py-3 rounded-full bg-white/10 text-[#FAF7F5] text-xs font-medium flex items-center justify-center gap-1.5"
                     >
                       <LogOut className="w-3.5 h-3.5" />
-                      Выйти
+                      {isEn ? "Sign Out" : "Выйти"}
                     </button>
                   ) : (
                     <button
@@ -332,7 +371,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
                       }}
                       className="py-3 rounded-full bg-white/10 text-[#FAF7F5] text-xs font-medium"
                     >
-                      Регистрация
+                      {isEn ? "Create Account" : "Регистрация"}
                     </button>
                   )}
                 </div>
@@ -364,12 +403,13 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
                 <WelchiWordmark tone="blush" size="md" />
               </div>
               <p className="text-sm text-[#DBC4BB]/80 leading-relaxed max-w-sm">
-                Персональная велнес-система: синтез благополучия и энергии в движении. Пилатес,
-                растяжка, ИИ-сканер питания, дыхание и экосистема заботы о себе.
+                {isEn
+                  ? "Your personal wellness OS: a fusion of wellbeing and energy in motion. Pilates, stretching, AI nutrition scanning, breathwork, and curated self-care."
+                  : "Персональная велнес-система: синтез благополучия и энергии в движении. Пилатес, растяжка, ИИ-сканер питания, дыхание и экосистема заботы о себе."}
               </p>
               <form onSubmit={handleNewsletter} className="flex gap-2 max-w-sm pt-1">
                 <label htmlFor="footer-newsletter" className="sr-only">
-                  Электронная почта для рассылки
+                  {isEn ? "Email for weekly rituals" : "Электронная почта для рассылки"}
                 </label>
                 <input
                   id="footer-newsletter"
@@ -378,55 +418,59 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
                   required
                   value={newsletterEmail}
                   onChange={(e) => setNewsletterEmail(e.target.value)}
-                  placeholder="Почта для еженедельных ритуалов"
+                  placeholder={isEn ? "Email for weekly rituals" : "Почта для еженедельных ритуалов"}
                   className="flex-1 px-4 py-2.5 rounded-full bg-[#2C1F1A] border border-white/15 text-xs text-[#FAF7F5] placeholder:text-[#DBC4BB]/50 focus:outline-none focus:border-[#E7B6B3]"
                 />
                 <button
                   type="submit"
                   className="px-4 py-2.5 rounded-full bg-[#E7B6B3] hover:bg-[#F1CBC8] text-[#2C1F1A] text-xs font-semibold shrink-0"
                 >
-                  Подписаться
+                  {isEn ? "Subscribe" : "Подписаться"}
                 </button>
               </form>
             </div>
 
             <div className="md:col-span-2 space-y-3">
-              <p className="text-xs uppercase tracking-widest text-[#E7B6B3]">Платформа</p>
+              <p className="text-xs uppercase tracking-widest text-[#E7B6B3]">
+                {isEn ? "Platform" : "Платформа"}
+              </p>
               <ul className="space-y-2 text-sm">
                 <li>
                   <Link href="/studio" className="hover:text-[#FAF7F5]">
-                    Мой день (Дашборд)
+                    {isEn ? "Today (Dashboard)" : "Мой день (Дашборд)"}
                   </Link>
                 </li>
                 <li>
                   <Link href="/programs" className="hover:text-[#FAF7F5]">
-                    Все программы
+                    {isEn ? "All Programs" : "Все программы"}
                   </Link>
                 </li>
                 <li>
                   <Link href="/nutrition" className="hover:text-[#FAF7F5]">
-                    ИИ-питание и сканер
+                    {isEn ? "AI Nutrition & Scanner" : "ИИ-питание и сканер"}
                   </Link>
                 </li>
                 <li>
                   <Link href="/mind" className="hover:text-[#FAF7F5]">
-                    Осознанность и сон
+                    {isEn ? "Mindfulness & Sleep" : "Осознанность и сон"}
                   </Link>
                 </li>
                 <li>
                   <Link href="/coach" className="hover:text-[#FAF7F5]">
-                    ИИ-Коуч (голос и чат)
+                    {isEn ? "AI Coach (Voice & Chat)" : "ИИ-Коуч (голос и чат)"}
                   </Link>
                 </li>
               </ul>
             </div>
 
             <div className="md:col-span-2 space-y-3">
-              <p className="text-xs uppercase tracking-widest text-[#E7B6B3]">Экосистема</p>
+              <p className="text-xs uppercase tracking-widest text-[#E7B6B3]">
+                {isEn ? "Ecosystem" : "Экосистема"}
+              </p>
               <ul className="space-y-2 text-sm">
                 <li>
                   <Link href="/community" className="hover:text-[#FAF7F5]">
-                    Сообщество и Live
+                    {isEn ? "Community & Live" : "Сообщество и Live"}
                   </Link>
                 </li>
                 <li>
@@ -436,49 +480,68 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
                 </li>
                 <li>
                   <Link href="/about#retreats" className="hover:text-[#FAF7F5]">
-                    Ретриты (Бали, Дубай)
+                    {isEn ? "Retreats (Bali, Dubai)" : "Ретриты (Бали, Дубай)"}
                   </Link>
                 </li>
                 <li>
                   <Link href="/about#experts" className="hover:text-[#FAF7F5]">
-                    Эксперты и консьерж
+                    {isEn ? "Experts & Concierge" : "Эксперты и консьерж"}
                   </Link>
                 </li>
                 <li>
                   <Link href="/profile" className="hover:text-[#FAF7F5]">
-                    Паспорт и локальная БД
+                    {isEn ? "Passport & Local DB" : "Паспорт и локальная БД"}
                   </Link>
                 </li>
               </ul>
             </div>
 
             <div className="md:col-span-3 space-y-3">
-              <p className="text-xs uppercase tracking-widest text-[#E7B6B3]">Локальные данные</p>
+              <p className="text-xs uppercase tracking-widest text-[#E7B6B3]">
+                {isEn ? "Local Storage" : "Локальные данные"}
+              </p>
               <p className="text-xs text-[#DBC4BB]/75 leading-relaxed">
-                Все аккаунты, сессии, тренировки, дневник питания, список покупок, сканы осанки и
-                бронирования сохраняются прямо в IndexedDB вашего браузера.
+                {isEn
+                  ? "All accounts, sessions, workouts, meal logs, grocery lists, posture scans, and bookings persist locally in your browser IndexedDB."
+                  : "Все аккаунты, сессии, тренировки, дневник питания, список покупок, сканы осанки и бронирования сохраняются прямо в IndexedDB вашего браузера."}
               </p>
               <button
                 type="button"
                 onClick={() => openAuthModal(user ? "register" : "login")}
                 className="inline-flex items-center gap-2 text-xs font-medium text-[#E7B6B3] hover:text-[#F1CBC8]"
               >
-                <span>{user ? "Сменить или создать профиль" : "Войти или зарегистрироваться"}</span>
+                <span>
+                  {user
+                    ? isEn
+                      ? "Switch or create profile"
+                      : "Сменить или создать профиль"
+                    : isEn
+                      ? "Sign in or register"
+                      : "Войти или зарегистрироваться"}
+                </span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
 
           <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#DBC4BB]/60">
-            <p>© 2026 welchi Wellness Platform. Все права защищены.</p>
-            <p>wel (благополучие) + chi (энергия в движении)</p>
+            <p>
+              {isEn
+                ? "© 2026 welchi Wellness Platform. All rights reserved."
+                : "© 2026 welchi Wellness Platform. Все права защищены."}
+            </p>
+            <p>
+              {isEn
+                ? "wel (wellbeing) + chi (energy in motion)"
+                : "wel (благополучие) + chi (энергия в движении)"}
+            </p>
           </div>
         </div>
       </footer>
 
-      {/* Mobile Native-Style Bottom Dock (matching Screenshot 5/6) */}
+      {/* Mobile Native-Style Bottom Dock */}
       <nav
-        aria-label="Мобильная навигация"
+        aria-label={isEn ? "Mobile navigation" : "Мобильная навигация"}
         className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#1B1310]/96 backdrop-blur-lg border-t border-[#DBC4BB]/15 px-1.5 pt-2 pb-safe"
       >
         <div className="grid grid-cols-5 gap-1 max-w-md mx-auto">

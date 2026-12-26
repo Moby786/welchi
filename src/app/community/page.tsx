@@ -16,12 +16,18 @@ import {
 } from "lucide-react";
 import {
   checkInChallenge,
-  createBooking,
   createCommunityPost,
+  toggleBooking,
   toggleChallengeJoin,
   toggleLikePost,
 } from "@/lib/db";
 import { LIVE_CLASSES } from "@/lib/db/seed";
+import {
+  localizeChallenge,
+  localizeLiveClass,
+  localizePost,
+  tGroup,
+} from "@/lib/i18n/catalog";
 import { useWelchi } from "@/components/providers/WelchiProvider";
 
 const GROUPS = [
@@ -33,6 +39,7 @@ const GROUPS = [
 
 export default function CommunityPage() {
   const {
+    lang,
     user,
     challenges,
     communityPosts,
@@ -42,6 +49,7 @@ export default function CommunityPage() {
     notify,
   } = useWelchi();
 
+  const isEn = lang === "en";
   const [selectedGroup, setSelectedGroup] = useState("Все группы");
   const [postText, setPostText] = useState("");
   const [postGroup, setPostGroup] = useState(GROUPS[1]);
@@ -51,13 +59,23 @@ export default function CommunityPage() {
     [bookings]
   );
 
-  const visiblePosts = useMemo(
-    () =>
+  const displayChallenges = useMemo(
+    () => challenges.map((c) => localizeChallenge(c, lang)),
+    [challenges, lang]
+  );
+
+  const displayLiveClasses = useMemo(
+    () => LIVE_CLASSES.map((lc) => localizeLiveClass(lc, lang)),
+    [lang]
+  );
+
+  const visiblePosts = useMemo(() => {
+    const filtered =
       selectedGroup === "Все группы"
         ? communityPosts
-        : communityPosts.filter((p) => p.groupName === selectedGroup),
-    [communityPosts, selectedGroup]
-  );
+        : communityPosts.filter((p) => p.groupName === selectedGroup);
+    return filtered.map((p) => localizePost(p, lang));
+  }, [communityPosts, selectedGroup, lang]);
 
   async function handlePublish(e: React.FormEvent) {
     e.preventDefault();
@@ -70,10 +88,12 @@ export default function CommunityPage() {
       user,
       groupName: postGroup,
       content: postText,
-      metricBadge: `Индекс ${wellnessScore.overall} · Серия ${user.streakDays} дн.`,
+      metricBadge: isEn
+        ? `Score ${wellnessScore.overall} · ${user.streakDays}-day streak`
+        : `Индекс ${wellnessScore.overall} · Серия ${user.streakDays} дн.`,
     });
     setPostText("");
-    notify("Ваш пост опубликован в ленте клуба.");
+    notify(isEn ? "Your post is live in the community feed." : "Ваш пост опубликован в ленте клуба.");
   }
 
   async function handleQuickShareScore() {
@@ -84,10 +104,18 @@ export default function CommunityPage() {
     await createCommunityPost({
       user,
       groupName: GROUPS[1],
-      content: `Делюсь своим сегодняшним ритмом в welchi: Индекс благополучия ${wellnessScore.overall}/100 и серия ${user.streakDays} дней без пропусков!`,
-      metricBadge: `Индекс ${wellnessScore.overall} · Серия ${user.streakDays} дн.`,
+      content: isEn
+        ? `Sharing today's welchi rhythm: Wellness Score ${wellnessScore.overall}/100 and a ${user.streakDays}-day streak going strong!`
+        : `Делюсь своим сегодняшним ритмом в welchi: Индекс благополучия ${wellnessScore.overall}/100 и серия ${user.streakDays} дней без пропусков!`,
+      metricBadge: isEn
+        ? `Score ${wellnessScore.overall} · ${user.streakDays}-day streak`
+        : `Индекс ${wellnessScore.overall} · Серия ${user.streakDays} дн.`,
     });
-    notify("Карточка вашего прогресса опубликована в сообществе.");
+    notify(
+      isEn
+        ? "Your progress card has been shared with the community."
+        : "Карточка вашего прогресса опубликована в сообществе."
+    );
   }
 
   return (
@@ -97,14 +125,15 @@ export default function CommunityPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 flex flex-col lg:flex-row lg:items-end justify-between gap-5">
           <div>
             <p className="text-xs uppercase tracking-[0.22em] text-[#E7B6B3] flex items-center gap-1.5">
-              <Users className="w-3.5 h-3.5" /> СООБЩЕСТВО WELCHI
+              <Users className="w-3.5 h-3.5" /> {isEn ? "WELCHI COMMUNITY" : "СООБЩЕСТВО WELCHI"}
             </p>
             <h1 className="font-display text-3xl sm:text-5xl font-light mt-2">
-              Вместе легче держать ритм
+              {isEn ? "Consistency feels effortless together" : "Вместе легче держать ритм"}
             </h1>
             <p className="text-sm sm:text-base text-[#DBC4BB]/85 max-w-2xl mt-2">
-              Групповые челленджи с наградами, приватные круги поддержки, прямые эфиры с тренерами
-              и обмен прогрессом.
+              {isEn
+                ? "Group challenges with rewards, private accountability circles, live studio classes, and daily progress sharing."
+                : "Групповые челленджи с наградами, приватные круги поддержки, прямые эфиры с тренерами и обмен прогрессом."}
             </p>
           </div>
 
@@ -114,7 +143,11 @@ export default function CommunityPage() {
             className="self-start lg:self-auto px-5 py-3 rounded-full bg-[#E7B6B3] hover:bg-[#F1CBC8] text-[#2C1F1A] text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shrink-0"
           >
             <Share2 className="w-4 h-4" />
-            <span>Поделиться Индексом ({wellnessScore.overall})</span>
+            <span>
+              {isEn
+                ? `Share Wellness Score (${wellnessScore.overall})`
+                : `Поделиться Индексом (${wellnessScore.overall})`}
+            </span>
           </button>
         </div>
       </section>
@@ -124,16 +157,18 @@ export default function CommunityPage() {
         <section className="space-y-5">
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-[#8D7366] flex items-center gap-1.5">
-              <Trophy className="w-3.5 h-3.5" /> ГРУППОВЫЕ ЧЕЛЛЕНДЖИ И НАГРАДЫ
+              <Trophy className="w-3.5 h-3.5" />{" "}
+              {isEn ? "GROUP CHALLENGES & REWARDS" : "ГРУППОВЫЕ ЧЕЛЛЕНДЖИ И НАГРАДЫ"}
             </p>
             <h2 className="font-display text-2xl sm:text-3xl text-[#2C1F1A] mt-1">
-              Активные марафоны месяца
+              {isEn ? "Active monthly challenges" : "Активные марафоны месяца"}
             </h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {challenges.map((ch) => {
+            {displayChallenges.map((ch) => {
               const joined = user ? ch.joinedByUserIds.includes(user.id) : false;
+              const finished = ch.progressDays >= ch.daysTotal;
               const pct = Math.min(100, Math.round((ch.progressDays / ch.daysTotal) * 100));
               return (
                 <div
@@ -143,19 +178,20 @@ export default function CommunityPage() {
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <span className="px-2.5 py-1 rounded-full bg-[#EFE7E1] text-[10px] font-semibold text-[#4B362F]">
-                        {ch.category}
+                        {ch.displayCategory}
                       </span>
                       <span className="text-xs text-[#8D7366] tabular-nums">
-                        {ch.participants.toLocaleString("ru-RU")} участников
+                        {ch.participants.toLocaleString(isEn ? "en-US" : "ru-RU")}{" "}
+                        {isEn ? "members" : "участников"}
                       </span>
                     </div>
                     <h3 className="font-display text-lg text-[#2C1F1A]">{ch.title}</h3>
                     <p className="text-xs text-[#8D7366] leading-relaxed">{ch.subtitle}</p>
                     <div className="space-y-1.5 pt-1">
                       <div className="flex justify-between text-xs text-[#4B362F]">
-                        <span>Прогресс</span>
+                        <span>{isEn ? "Progress" : "Прогресс"}</span>
                         <span className="font-semibold tabular-nums">
-                          {ch.progressDays} / {ch.daysTotal} дн.
+                          {ch.progressDays} / {ch.daysTotal} {isEn ? "d" : "дн."}
                         </span>
                       </div>
                       <div className="h-2 rounded-full bg-[#EDE4DD] overflow-hidden">
@@ -166,7 +202,8 @@ export default function CommunityPage() {
                       </div>
                     </div>
                     <p className="text-[11px] font-medium text-[#8D7366] flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-[#8D7366]" /> Награда: {ch.rewardBadge}
+                      <Sparkles className="w-3.5 h-3.5 text-[#8D7366] shrink-0" />{" "}
+                      {isEn ? "Reward:" : "Награда:"} {ch.rewardBadge}
                     </p>
                   </div>
 
@@ -181,8 +218,12 @@ export default function CommunityPage() {
                         const nowJoined = await toggleChallengeJoin(user.id, ch.id);
                         notify(
                           nowJoined
-                            ? `Вы присоединились к челленджу «${ch.title}».`
-                            : `Вы покинули челлендж.`,
+                            ? isEn
+                              ? `Joined challenge "${ch.title}".`
+                              : `Вы присоединились к челленджу «${ch.title}».`
+                            : isEn
+                              ? "Left the challenge."
+                              : "Вы покинули челлендж.",
                           nowJoined ? "success" : "info"
                         );
                       }}
@@ -193,19 +234,38 @@ export default function CommunityPage() {
                       }`}
                     >
                       {joined ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-                      <span>{joined ? "Участвую" : "Участвовать"}</span>
+                      <span>
+                        {joined
+                          ? isEn
+                            ? "Joined"
+                            : "Участвую"
+                          : isEn
+                            ? "Join"
+                            : "Участвовать"}
+                      </span>
                     </button>
 
                     {joined && (
                       <button
                         type="button"
+                        disabled={finished}
                         onClick={async () => {
                           const nextDay = await checkInChallenge(ch.id);
-                          notify(`Отметка принята: ${nextDay} из ${ch.daysTotal} дней!`);
+                          notify(
+                            isEn
+                              ? `Check-in logged: day ${nextDay} of ${ch.daysTotal}!`
+                              : `Отметка принята: ${nextDay} из ${ch.daysTotal} дней!`
+                          );
                         }}
-                        className="px-4 py-2.5 rounded-full bg-[#2C1F1A] hover:bg-[#4B362F] text-[#FAF7F5] text-xs font-semibold"
+                        className="px-4 py-2.5 rounded-full bg-[#2C1F1A] hover:bg-[#4B362F] text-[#FAF7F5] text-xs font-semibold disabled:opacity-55"
                       >
-                        +1 день
+                        {finished
+                          ? isEn
+                            ? "Done ✓"
+                            : "Готово ✓"
+                          : isEn
+                            ? "+1 day"
+                            : "+1 день"}
                       </button>
                     )}
                   </div>
@@ -222,13 +282,16 @@ export default function CommunityPage() {
             <div className="rounded-3xl bg-[#2C1F1A] text-[#FAF7F5] p-6 space-y-4">
               <div>
                 <p className="text-xs uppercase tracking-widest text-[#E7B6B3] flex items-center gap-1.5">
-                  <Video className="w-3.5 h-3.5" /> ПРЯМЫЕ ЭФИРЫ (LIVE CLASSES)
+                  <Video className="w-3.5 h-3.5" />{" "}
+                  {isEn ? "LIVE STUDIO CLASSES" : "ПРЯМЫЕ ЭФИРЫ (LIVE CLASSES)"}
                 </p>
-                <h2 className="font-display text-2xl font-light mt-1">Расписание живых классов</h2>
+                <h2 className="font-display text-2xl font-light mt-1">
+                  {isEn ? "Upcoming live schedule" : "Расписание живых классов"}
+                </h2>
               </div>
 
               <div className="space-y-3">
-                {LIVE_CLASSES.map((lc) => {
+                {displayLiveClasses.map((lc) => {
                   const reserved = bookedLiveIds.has(lc.id);
                   return (
                     <div
@@ -254,16 +317,25 @@ export default function CommunityPage() {
                             openAuthModal("login");
                             return;
                           }
-                          await createBooking({
+                          const res = await toggleBooking({
                             userId: user.id,
                             kind: "live_class",
                             targetId: lc.id,
                             title: lc.title,
                             subtitle: `${lc.coach} · ${lc.category}`,
                             dateLabel: lc.timeLabel,
-                            priceLabel: "Включено в подписку",
+                            priceLabel: isEn ? "Included in membership" : "Включено в подписку",
                           });
-                          notify(`Место на Live-класс «${lc.title}» забронировано!`);
+                          notify(
+                            res.status === "booked"
+                              ? isEn
+                                ? `Spot reserved for live class "${lc.title}"!`
+                                : `Место на Live-класс «${lc.title}» забронировано!`
+                              : isEn
+                                ? `Reservation canceled for "${lc.title}".`
+                                : `Запись на «${lc.title}» отменена.`,
+                            res.status === "booked" ? "success" : "info"
+                          );
                         }}
                         className={`w-full py-2.5 rounded-full text-xs font-semibold transition-colors ${
                           reserved
@@ -271,7 +343,13 @@ export default function CommunityPage() {
                             : "bg-white/10 hover:bg-white/18 text-[#FAF7F5]"
                         }`}
                       >
-                        {reserved ? "Вы записаны ✓" : "Забронировать место"}
+                        {reserved
+                          ? isEn
+                            ? "Reserved ✓ (Tap to cancel)"
+                            : "Вы записаны ✓ (отменить)"
+                          : isEn
+                            ? "Reserve Spot"
+                            : "Забронировать место"}
                       </button>
                     </div>
                   );
@@ -294,7 +372,7 @@ export default function CommunityPage() {
                       : "bg-[#FAF7F5] border border-[#E5D9D1] text-[#4B362F]"
                   }`}
                 >
-                  {g}
+                  {tGroup(g, lang)}
                 </button>
               ))}
             </div>
@@ -303,26 +381,30 @@ export default function CommunityPage() {
               onSubmit={handlePublish}
               className="rounded-3xl bg-[#FAF7F5] border border-[#E5D9D1] p-5 space-y-3"
             >
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#8D7366]">
-                  Поделиться прогрессом с группой
-                </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label
+                  htmlFor="community-post-group"
+                  className="text-xs font-semibold uppercase tracking-wider text-[#8D7366]"
+                >
+                  {isEn ? "Share progress with your circle" : "Поделиться прогрессом с группой"}
+                </label>
                 <select
-                  aria-label="Выберите группу"
+                  id="community-post-group"
+                  name="postGroup"
                   value={postGroup}
                   onChange={(e) => setPostGroup(e.target.value)}
                   className="px-3 py-1.5 rounded-full bg-white border border-[#DBC4BB] text-xs text-[#2C1F1A]"
                 >
                   {GROUPS.slice(1).map((g) => (
                     <option key={g} value={g}>
-                      {g}
+                      {tGroup(g, lang)}
                     </option>
                   ))}
                 </select>
               </div>
               <div className="flex gap-2">
                 <label htmlFor="community-post-input" className="sr-only">
-                  Текст публикации
+                  {isEn ? "Post content" : "Текст публикации"}
                 </label>
                 <input
                   id="community-post-input"
@@ -330,16 +412,20 @@ export default function CommunityPage() {
                   type="text"
                   value={postText}
                   onChange={(e) => setPostText(e.target.value)}
-                  placeholder="Расскажите о тренировке, рецепте или маленькой победе..."
+                  placeholder={
+                    isEn
+                      ? "Share a workout win, favorite recipe, or daily ritual..."
+                      : "Расскажите о тренировке, рецепте или маленькой победе..."
+                  }
                   className="flex-1 px-4 py-3 rounded-full bg-white border border-[#DBC4BB] text-sm text-[#2C1F1A]"
                 />
                 <button
                   type="submit"
-                  aria-label="Опубликовать"
+                  aria-label={isEn ? "Publish post" : "Опубликовать"}
                   className="px-5 py-3 rounded-full bg-[#2C1F1A] hover:bg-[#4B362F] text-[#E7B6B3] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Опубликовать</span>
+                  <span className="hidden sm:inline">{isEn ? "Publish" : "Опубликовать"}</span>
                 </button>
               </div>
             </form>
@@ -368,7 +454,7 @@ export default function CommunityPage() {
                               {post.badge}
                             </span>
                           </div>
-                          <p className="text-[11px] text-[#8D7366]">{post.groupName}</p>
+                          <p className="text-[11px] text-[#8D7366]">{post.displayGroup}</p>
                         </div>
                       </div>
                       {post.metricBadge && (
